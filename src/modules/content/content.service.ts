@@ -72,7 +72,7 @@ export class ContentService implements OnModuleInit {
 
   async saveDraft(
     body: SaveDraftDto,
-    updatedBy = 'content_maker',
+    updatedBy = 'admin',
   ): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
 
@@ -90,7 +90,7 @@ export class ContentService implements OnModuleInit {
     return this.getDraftWithStatus();
   }
 
-  async publish(updatedBy = 'publisher'): Promise<DraftContentResponseDto> {
+  async publish(updatedBy = 'super_admin'): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
     const draft = await this.contentRepository.findByKind('draft');
     if (!draft) {
@@ -121,5 +121,21 @@ export class ContentService implements OnModuleInit {
         hasUnpublishedChanges: false,
       },
     };
+  }
+
+  async reject(updatedBy = 'super_admin'): Promise<DraftContentResponseDto> {
+    await this.ensureSeeded();
+    const published = await this.contentRepository.findByKind('published');
+    if (!published) {
+      throw new NotFoundException('Published not found');
+    }
+
+    await this.contentRepository.upsertByKind('draft', {
+      content: published.content,
+      updatedAt: new Date(),
+      updatedBy,
+    });
+
+    return this.getDraftWithStatus();
   }
 }

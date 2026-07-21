@@ -14,6 +14,12 @@ export class UserEntity {
 
   @Prop({ required: true, enum: UserRole })
   role: UserRole;
+
+  @Prop({ default: 0 })
+  failedLoginAttempts: number;
+
+  @Prop({ type: Date, default: null })
+  lockedUntil: Date | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(UserEntity);

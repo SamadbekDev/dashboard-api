@@ -29,7 +29,7 @@ export class ContentController {
 
   @Put('draft')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.CONTENT_MAKER, UserRole.PUBLISHER)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   saveDraft(@Body() body: SaveDraftDto, @CurrentUser() user: AuthUser) {
     return this.contentService.saveDraft(body, user.email);
   }
@@ -41,8 +41,15 @@ export class ContentController {
 
   @Post('publish')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.PUBLISHER)
+  @Roles(UserRole.SUPER_ADMIN)
   publish(@CurrentUser() user: AuthUser) {
     return this.contentService.publish(user.email);
+  }
+
+  @Post('reject')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  reject(@CurrentUser() user: AuthUser) {
+    return this.contentService.reject(user.email);
   }
 }

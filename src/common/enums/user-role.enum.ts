@@ -1,4 +1,4 @@
 export enum UserRole {
-  CONTENT_MAKER = 'content_maker',
-  PUBLISHER = 'publisher',
+  SUPER_ADMIN = 'super_admin',
+  ADMIN = 'admin',
 }

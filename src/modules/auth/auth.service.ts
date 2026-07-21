@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException, OnModuleInit } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -6,7 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { LoginDto } from './dto/login.dto';
-import { UserEntity } from './schemas/user.schema';
+import { UserDocument, UserEntity } from './schemas/user.schema';
 
 export type JwtPayload = {
   sub: string;
@@ -31,30 +36,45 @@ export class AuthService implements OnModuleInit {
     const count = await this.userModel.countDocuments();
     if (count > 0) return;
 
-    const makerEmail =
-      this.config.get<string>('SEED_CONTENT_MAKER_EMAIL') ??
-      'content_maker@example.com';
-    const makerPassword =
-      this.config.get<string>('SEED_CONTENT_MAKER_PASSWORD') ??
-      'ContentMaker123!';
-    const publisherEmail =
-      this.config.get<string>('SEED_PUBLISHER_EMAIL') ??
-      'publisher@example.com';
-    const publisherPassword =
-      this.config.get<string>('SEED_PUBLISHER_PASSWORD') ?? 'Publisher123!';
+    const superAdminEmail =
+      this.config.get<string>('SEED_SUPER_ADMIN_EMAIL') ??
+      'superadmin@trastbank.local';
+    const superAdminPassword = this.config.get<string>(
+      'SEED_SUPER_ADMIN_PASSWORD',
+    );
 
-    await this.userModel.insertMany([
-      {
-        email: makerEmail.toLowerCase(),
-        passwordHash: await bcrypt.hash(makerPassword, 10),
-        role: UserRole.CONTENT_MAKER,
-      },
-      {
-        email: publisherEmail.toLowerCase(),
-        passwordHash: await bcrypt.hash(publisherPassword, 10),
-        role: UserRole.PUBLISHER,
-      },
-    ]);
+    if (!superAdminPassword) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        'SEED_SUPER_ADMIN_PASSWORD не задан — используется пароль по умолчанию. Смените его после первого входа.',
+      );
+    }
+
+    await this.userModel.create({
+      email: superAdminEmail.toLowerCase(),
+      passwordHash: await bcrypt.hash(
+        superAdminPassword ?? 'SuperAdmin123!',
+        10,
+      ),
+      role: UserRole.SUPER_ADMIN,
+    });
+  }
+
+  private maxFailedAttempts(): number {
+    return Number(this.config.get<string>('MAX_FAILED_LOGIN_ATTEMPTS') ?? 5);
+  }
+
+  private lockoutMinutes(): number {
+    return Number(this.config.get<string>('LOGIN_LOCKOUT_MINUTES') ?? 15);
+  }
+
+  private async registerFailedAttempt(user: UserDocument): Promise<void> {
+    user.failedLoginAttempts = (user.failedLoginAttempts ?? 0) + 1;
+    if (user.failedLoginAttempts >= this.maxFailedAttempts()) {
+      user.lockedUntil = new Date(Date.now() + this.lockoutMinutes() * 60_000);
+      user.failedLoginAttempts = 0;
+    }
+    await user.save();
   }
 
   async login(dto: LoginDto) {
@@ -66,9 +86,25 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Неверный email или пароль');
     }
 
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      const minutesLeft = Math.ceil(
+        (user.lockedUntil.getTime() - Date.now()) / 60_000,
+      );
+      throw new ForbiddenException(
+        `Учётная запись временно заблокирована из-за неверных попыток входа. Повторите через ${minutesLeft} мин.`,
+      );
+    }
+
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) {
+      await this.registerFailedAttempt(user);
       throw new UnauthorizedException('Неверный email или пароль');
+    }
+
+    if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+      user.failedLoginAttempts = 0;
+      user.lockedUntil = null;
+      await user.save();
     }
 
     const payload: JwtPayload = {
