@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { ContentModule } from './content/content.module';
-import { HealthController } from './health/health.controller';
+import { AuthModule } from './modules/auth/auth.module';
+import { ContentModule } from './modules/content/content.module';
+import { HealthModule } from './modules/health/health.module';
+import { MediaModule } from './modules/media/media.module';
 
 @Module({
   imports: [
@@ -15,8 +17,10 @@ import { HealthController } from './health/health.controller';
           'mongodb://127.0.0.1:27017/trastbank-cms',
       }),
     }),
+    AuthModule,
     ContentModule,
+    MediaModule,
+    HealthModule,
   ],
-  controllers: [HealthController],
 })
 export class AppModule {}

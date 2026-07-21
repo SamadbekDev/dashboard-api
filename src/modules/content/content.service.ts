@@ -1,0 +1,125 @@
+import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ContentRepository } from './content.repository';
+import { STATIC_HEADER } from './data/mock-content';
+import {
+  ContentResponseDto,
+  DraftContentResponseDto,
+} from './dto/content-response.dto';
+import { SaveDraftDto } from './dto/save-draft.dto';
+import { ContentKind } from './schemas/site-content.schema';
+
+@Injectable()
+export class ContentService implements OnModuleInit {
+  constructor(private readonly contentRepository: ContentRepository) {}
+
+  async onModuleInit() {
+    await this.ensureSeeded();
+  }
+
+  private async ensureSeeded() {
+    const count = await this.contentRepository.count();
+    if (count > 0) return;
+    await this.contentRepository.seed();
+  }
+
+  private toResponse(doc: {
+    content: Record<string, unknown>;
+    updatedAt: Date | string;
+    updatedBy: string;
+  }): ContentResponseDto {
+    return {
+      content: doc.content,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getByKind(kind: ContentKind): Promise<ContentResponseDto> {
+    await this.ensureSeeded();
+    const doc = await this.contentRepository.findByKind(kind);
+    if (!doc) {
+      throw new NotFoundException(`Content kind "${kind}" not found`);
+    }
+    return this.toResponse(doc);
+  }
+
+  async getDraftWithStatus(): Promise<DraftContentResponseDto> {
+    await this.ensureSeeded();
+    const draft = await this.contentRepository.findByKind('draft');
+    const published = await this.contentRepository.findByKind('published');
+    if (!draft || !published) {
+      throw new NotFoundException('Content not found');
+    }
+
+    const draftUpdatedAt = new Date(draft.updatedAt).getTime();
+    const publishedUpdatedAt = new Date(published.updatedAt).getTime();
+
+    return {
+      content: draft.content,
+      meta: {
+        updatedAt: new Date(draft.updatedAt).toISOString(),
+        updatedBy: draft.updatedBy,
+        draftUpdatedAt: new Date(draft.updatedAt).toISOString(),
+        draftUpdatedBy: draft.updatedBy,
+        publishedUpdatedAt: new Date(published.updatedAt).toISOString(),
+        publishedUpdatedBy: published.updatedBy,
+        hasUnpublishedChanges: draftUpdatedAt > publishedUpdatedAt,
+      },
+    };
+  }
+
+  async saveDraft(
+    body: SaveDraftDto,
+    updatedBy = 'content_maker',
+  ): Promise<DraftContentResponseDto> {
+    await this.ensureSeeded();
+
+    const content: Record<string, unknown> = {
+      ...(body.content as unknown as Record<string, unknown>),
+      header: STATIC_HEADER,
+    };
+
+    await this.contentRepository.upsertByKind('draft', {
+      content,
+      updatedAt: new Date(),
+      updatedBy,
+    });
+
+    return this.getDraftWithStatus();
+  }
+
+  async publish(updatedBy = 'publisher'): Promise<DraftContentResponseDto> {
+    await this.ensureSeeded();
+    const draft = await this.contentRepository.findByKind('draft');
+    if (!draft) {
+      throw new NotFoundException('Draft not found');
+    }
+
+    const now = new Date();
+    await this.contentRepository.upsertByKind('published', {
+      content: draft.content,
+      updatedAt: now,
+      updatedBy,
+    });
+
+    const published = await this.contentRepository.findByKind('published');
+    if (!published) {
+      throw new NotFoundException('Published not found');
+    }
+
+    return {
+      content: published.content,
+      meta: {
+        updatedAt: new Date(published.updatedAt).toISOString(),
+        updatedBy: published.updatedBy,
+        draftUpdatedAt: new Date(draft.updatedAt).toISOString(),
+        draftUpdatedBy: draft.updatedBy,
+        publishedUpdatedAt: new Date(published.updatedAt).toISOString(),
+        publishedUpdatedBy: published.updatedBy,
+        hasUnpublishedChanges: false,
+      },
+    };
+  }
+}

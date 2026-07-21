@@ -1,18 +1,28 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+const common_1 = require("@nestjs/common");
+const config_1 = require("@nestjs/config");
 const core_1 = require("@nestjs/core");
 const app_module_1 = require("./app.module");
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    const config = app.get(config_1.ConfigService);
+    const corsOrigins = (config.get('CORS_ORIGINS') ??
+        'http://localhost:3000,http://localhost:3001,http://localhost:3002,https://cms-test.example.com,https://landing-test.example.com')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean);
     app.enableCors({
-        origin: [
-            'http://localhost:3000',
-            'http://localhost:3001',
-            'http://localhost:3002',
-        ],
+        origin: corsOrigins,
         credentials: true,
     });
-    const port = Number(process.env.PORT ?? 4000);
+    app.useGlobalPipes(new common_1.ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+    }));
+    const port = Number(config.get('PORT') ?? 4000);
     await app.listen(port);
     console.log(`dashboard-backend listening on http://localhost:${port}`);
 }

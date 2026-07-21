@@ -10,8 +10,10 @@ exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
-const content_module_1 = require("./content/content.module");
-const health_controller_1 = require("./health/health.controller");
+const auth_module_1 = require("./modules/auth/auth.module");
+const content_module_1 = require("./modules/content/content.module");
+const health_module_1 = require("./modules/health/health.module");
+const media_module_1 = require("./modules/media/media.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -26,9 +28,11 @@ exports.AppModule = AppModule = __decorate([
                         'mongodb://127.0.0.1:27017/trastbank-cms',
                 }),
             }),
+            auth_module_1.AuthModule,
             content_module_1.ContentModule,
+            media_module_1.MediaModule,
+            health_module_1.HealthModule,
         ],
-        controllers: [health_controller_1.HealthController],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map
