@@ -33,12 +33,14 @@ export class AuthService implements OnModuleInit {
   }
 
   private async ensureSeedUsers() {
-    const count = await this.userModel.countDocuments();
-    if (count > 0) return;
-
-    const superAdminEmail =
+    const superAdminEmail = (
       this.config.get<string>('SEED_SUPER_ADMIN_EMAIL') ??
-      'superadmin@trastbank.local';
+      'superadmin@trastbank.local'
+    ).toLowerCase();
+
+    const existing = await this.userModel.findOne({ email: superAdminEmail });
+    if (existing) return;
+
     const superAdminPassword = this.config.get<string>(
       'SEED_SUPER_ADMIN_PASSWORD',
     );
@@ -51,7 +53,7 @@ export class AuthService implements OnModuleInit {
     }
 
     await this.userModel.create({
-      email: superAdminEmail.toLowerCase(),
+      email: superAdminEmail,
       passwordHash: await bcrypt.hash(
         superAdminPassword ?? 'SuperAdmin123!',
         10,
