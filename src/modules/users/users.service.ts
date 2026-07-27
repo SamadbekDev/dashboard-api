@@ -31,6 +31,7 @@ export class UsersService {
       email: dto.email.toLowerCase(),
       passwordHash: await bcrypt.hash(dto.password, 10),
       role: UserRole.ADMIN,
+      mustChangePassword: true,
     });
 
     return this.toSafeUser(user);
@@ -67,10 +68,16 @@ export class UsersService {
   }
 
   private toSafeUser(user: UserDocument) {
+    const mustChangePassword =
+      user.role === UserRole.ADMIN
+        ? user.mustChangePassword !== false
+        : user.mustChangePassword === true;
+
     return {
       id: user._id.toString(),
       email: user.email,
       role: user.role,
+      mustChangePassword,
     };
   }
 }

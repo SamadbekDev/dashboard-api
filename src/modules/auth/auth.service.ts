@@ -30,6 +30,38 @@ export class AuthService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureSeedUsers();
+    await this.ensureAdminMustChangePasswordFlag();
+  }
+
+  /**
+   * One-time: admins created while schema defaulted mustChangePassword to false
+   * can still log in with the temporary password. Force change on next login.
+   */
+  private async ensureAdminMustChangePasswordFlag() {
+    const migrations = this.userModel.db.collection<{
+      _id: string;
+      at: Date;
+      modifiedCount: number;
+    }>('app_migrations');
+    const migrationId = 'force_admin_must_change_password_v1';
+    const already = await migrations.findOne({ _id: migrationId });
+    if (already) return;
+
+    const result = await this.userModel.updateMany(
+      { role: UserRole.ADMIN },
+      { $set: { mustChangePassword: true } },
+    );
+
+    await migrations.insertOne({
+      _id: migrationId,
+      at: new Date(),
+      modifiedCount: result.modifiedCount,
+    });
+
+    // eslint-disable-next-line no-console
+    console.log(
+      `[auth] Migration ${migrationId}: mustChangePassword=true for ${result.modifiedCount} admin(s)`,
+    );
   }
 
   private async ensureSeedUsers() {
@@ -59,6 +91,7 @@ export class AuthService implements OnModuleInit {
         10,
       ),
       role: UserRole.SUPER_ADMIN,
+      mustChangePassword: false,
     });
   }
 
@@ -115,13 +148,37 @@ export class AuthService implements OnModuleInit {
       role: user.role,
     };
 
+    const mustChangePassword =
+      user.role === UserRole.ADMIN
+        ? user.mustChangePassword !== false
+        : user.mustChangePassword === true;
+
     return {
       accessToken: await this.jwtService.signAsync(payload),
       user: {
         id: user._id.toString(),
         email: user.email,
         role: user.role,
+        mustChangePassword,
       },
+    };
+  }
+
+  async changePassword(userId: string, newPassword: string) {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) {
+      throw new UnauthorizedException('Пользователь не найден');
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.mustChangePassword = false;
+    await user.save();
+
+    return {
+      id: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      mustChangePassword: false,
     };
   }
 

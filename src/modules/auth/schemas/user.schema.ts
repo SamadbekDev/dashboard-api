@@ -15,6 +15,10 @@ export class UserEntity {
   @Prop({ required: true, enum: UserRole })
   role: UserRole;
 
+  /** When true, user must set a new password before using the CMS. */
+  @Prop({ type: Boolean, required: false })
+  mustChangePassword?: boolean;
+
   @Prop({ default: 0 })
   failedLoginAttempts: number;
 
