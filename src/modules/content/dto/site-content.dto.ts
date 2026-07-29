@@ -334,8 +334,19 @@ export class ServicesDto {
   @LocalizedField()
   moreCurrenciesText: LocalizedStringDto;
 
+  @IsOptional()
+  @IsString()
+  moreCurrenciesHref?: string;
+
   @LocalizedField()
   ratesDisclaimer: LocalizedStringDto;
+
+  @LocalizedField()
+  ratesDisclaimerLinkText: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  ratesDisclaimerLinkHref?: string;
 
   @IsArray()
   @ValidateNested({ each: true })

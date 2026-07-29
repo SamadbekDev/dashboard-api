@@ -124,13 +124,16 @@ export const MOCK_CONTENT = {
     ratesTitle: 'Курсы валют',
     ratesDropdownLabel: 'Наличные',
     moreCurrenciesText: 'Больше валют',
+    moreCurrenciesHref: '#',
     ratesDisclaimer:
-      'Курсы валют могут меняться в течение дня. Актуальные значения уточняйте в отделениях банка.',
+      'Информация о курсах валют носит справочный характер и может меняться в течение дня. Точную информацию о курсе вы можете узнать в интернет-банке. Список отделений доступен',
+    ratesDisclaimerLinkText: 'по ссылке',
+    ratesDisclaimerLinkHref: '#',
     currencies: [
       {
         id: 'usd',
         code: 'USD',
-        name: 'Доллар США',
+        name: 'Доллар США (USD)',
         sell: '12 650',
         buy: '12 720',
         flag: placeholder('US'),
@@ -138,7 +141,7 @@ export const MOCK_CONTENT = {
       {
         id: 'eur',
         code: 'EUR',
-        name: 'Евро',
+        name: 'Евро (EUR)',
         sell: '13 410',
         buy: '13 520',
         flag: placeholder('EU'),
@@ -146,7 +149,7 @@ export const MOCK_CONTENT = {
       {
         id: 'cny',
         code: 'CNY',
-        name: 'Юань',
+        name: 'Китайский юань (CNY)',
         sell: '1 720',
         buy: '1 780',
         flag: placeholder('CN'),
