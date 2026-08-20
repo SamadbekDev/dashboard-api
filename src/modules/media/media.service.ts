@@ -32,13 +32,12 @@ export interface FileStorageResponse<T> {
 
 @Injectable()
 export class MediaService {
-  constructor(
-    private readonly config: ConfigService,
-    private readonly logger = new Logger(MediaService.name),
-    private readonly fileStorageUrl: string,
-    private readonly apiKeyId: string,
-    private readonly apiKeySecret: string,
-  ) {
+  private readonly fileStorageUrl: string;
+  private readonly apiKeyId: string;
+  private readonly apiKeySecret: string;
+  private readonly logger = new Logger(MediaService.name);
+
+  constructor(private readonly config: ConfigService) {
     this.fileStorageUrl = this.config.get<string>(
       'FILE_STORAGE_URL',
       'http://localhost:9000',
