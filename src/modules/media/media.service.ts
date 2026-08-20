@@ -75,6 +75,7 @@ export class MediaService {
       formData.append('file', blob, file.originalname);
       formData.append('category', category);
       formData.append('isPublic', String(isPublic));
+      formData.append('expiry', '0');
 
       const headers: Record<string, string> = {};
       if (this.apiKeyId && this.apiKeySecret) {
