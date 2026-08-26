@@ -11,8 +11,8 @@ export class MediaEntity {
   @Prop({ required: true })
   mimeType: string;
 
-  @Prop({ required: true, type: Buffer })
-  data: Buffer;
+  @Prop({ required: true })
+  url: string;
 
   @Prop({ required: true })
   size: number;

@@ -8,14 +8,11 @@ import {
   UseGuards,
   UseInterceptors,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { memoryStorage } from 'multer';
-import {
-  AuthUser,
-  CurrentUser,
-} from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { MediaService } from './media.service';
 
@@ -39,10 +36,7 @@ export class MediaController {
       limits: { fileSize: 5 * 1024 * 1024 },
     }),
   )
-  upload(
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @CurrentUser() user: AuthUser,
-  ) {
+  upload(@UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) {
       throw new BadRequestException('Файл обязателен (поле file)');
     }
@@ -51,18 +45,23 @@ export class MediaController {
         'Разрешены только изображения: jpeg, png, webp, gif, svg',
       );
     }
-    return this.mediaService.upload(file, user.email);
+    return this.mediaService.upload(file, 'website', true);
   }
 
   @Get(':id')
   async getFile(@Param('id') id: string, @Res() res: Response) {
-    const doc = await this.mediaService.getById(id);
-    res.setHeader('Content-Type', doc.mimeType);
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="${encodeURIComponent(doc.filename)}"`,
-    );
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    return res.send(doc.data);
+    try {
+      const fileDetails = await this.mediaService.getById(id);
+      if (!fileDetails) {
+        throw new NotFoundException('Media not found');
+      }
+      res.redirect(fileDetails.url);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        res.status(404).send('Media not found');
+      } else {
+        res.status(500).send('Error retrieving file');
+      }
+    }
   }
 }

@@ -85,6 +85,10 @@ export class ProductCardDto {
 
   @IsString()
   image: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class ProductTabDto {
@@ -123,6 +127,10 @@ export class PromoSlideDto {
 
   @IsString()
   image: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class PromoCarouselDto {
@@ -268,6 +276,10 @@ export class ServiceCardDto {
 
   @IsString()
   icon: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class ServicesDto {
@@ -283,8 +295,20 @@ export class ServicesDto {
   @IsString()
   moreCurrenciesText: string;
 
+  @IsOptional()
+  @IsString()
+  moreCurrenciesHref?: string;
+
   @IsString()
   ratesDisclaimer: string;
+
+  @IsOptional()
+  @IsString()
+  ratesDisclaimerLinkText?: string;
+
+  @IsOptional()
+  @IsString()
+  ratesDisclaimerLinkHref?: string;
 
   @IsArray()
   @ValidateNested({ each: true })
