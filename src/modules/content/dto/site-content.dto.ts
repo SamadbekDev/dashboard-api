@@ -1,6 +1,7 @@
 import { plainToInstance, Transform, Type } from 'class-transformer';
 
 import {
+  ArrayMinSize,
   IsArray,
   IsInt,
   IsOptional,
@@ -138,6 +139,10 @@ export class ProductCardDto {
 
   @IsString()
   image: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class ProductTabDto {
@@ -175,6 +180,10 @@ export class PromoSlideDto {
 
   @IsString()
   image: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class PromoCarouselDto {
@@ -319,6 +328,10 @@ export class ServiceCardDto {
 
   @IsString()
   icon: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
 export class ServicesDto {
