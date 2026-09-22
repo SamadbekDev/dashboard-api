@@ -2,6 +2,12 @@ import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ContentRepository } from './content.repository';
 import { STATIC_HEADER } from './data/mock-content';
 import {
+  buildDepositDetail,
+  buildDepositsPage,
+  buildHomePageContent,
+  buildOfficesPage,
+} from './page-content.helper';
+import {
   ContentResponseDto,
   DraftContentResponseDto,
 } from './dto/content-response.dto';
@@ -36,13 +42,73 @@ export class ContentService implements OnModuleInit {
     };
   }
 
+  private async getPublishedDoc() {
+    await this.ensureSeeded();
+    const doc = await this.contentRepository.findByKind('published');
+    if (!doc) {
+      throw new NotFoundException('Content kind "published" not found');
+    }
+    return doc;
+  }
+
   async getByKind(kind: ContentKind): Promise<ContentResponseDto> {
     await this.ensureSeeded();
     const doc = await this.contentRepository.findByKind(kind);
     if (!doc) {
       throw new NotFoundException(`Content kind "${kind}" not found`);
     }
+    if (kind === 'published') {
+      return {
+        content: buildHomePageContent(doc.content),
+        meta: {
+          updatedAt: new Date(doc.updatedAt).toISOString(),
+          updatedBy: doc.updatedBy,
+        },
+      };
+    }
     return this.toResponse(doc);
+  }
+
+  async getPublishedDepositsPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const page = buildDepositsPage(doc.content);
+    if (!page) {
+      throw new NotFoundException('Deposits page content not found');
+    }
+    return {
+      content: page,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedDepositById(id: string): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const detail = buildDepositDetail(doc.content, id);
+    if (!detail) {
+      throw new NotFoundException(`Deposit "${id}" not found`);
+    }
+    return {
+      content: detail,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedOfficesPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const page = buildOfficesPage(doc.content);
+    return {
+      content: page,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
   }
 
   async getDraftWithStatus(): Promise<DraftContentResponseDto> {

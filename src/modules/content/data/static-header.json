@@ -2,22 +2,21 @@
   "logo": "https://placehold.co/600x400/e8eef5/0c3366?text=Logo",
   "logoText": "TRASTBANK",
   "navItems": [
-    { "id": "nav-1", "label": "ФИЗИЧЕСКИМ ЛИЦАМ", "href": "#" },
-    { "id": "nav-2", "label": "БИЗНЕСУ", "href": "#" },
-    { "id": "nav-3", "label": "АКЦИОНЕРАМ И ИНВЕСТОРАМ", "href": "#" },
-    { "id": "nav-4", "label": "ЕЩЕ", "href": "#" }
+    { "id": "nav-1", "label": "Физическим лицам", "href": "#" },
+    { "id": "nav-2", "label": "Корпоративным клиентам", "href": "#" },
+    { "id": "nav-3", "label": "Акционерам и инвесторам", "href": "#" },
+    { "id": "nav-4", "label": "Еще", "href": "#" }
   ],
   "utilityLinks": [
-    { "id": "util-1", "label": "КУРС ВАЛЮТ", "href": "#" },
-    { "id": "util-2", "label": "ФИЛИАЛЫ", "href": "#" }
+    { "id": "util-1", "label": "1287", "href": "tel:1287" },
+    { "id": "util-2", "label": "филиалы", "href": "#" }
   ],
   "loginButtonText": "Войти",
-  "language": "UZ",
   "menuButtonText": "Меню",
-  "secondaryNav": [
-    { "id": "sec-1", "label": "Продукты банка" },
-    { "id": "sec-2", "label": "Тарифы" },
-    { "id": "sec-3", "label": "Для семьи" },
-    { "id": "sec-4", "label": "Премиум" }
+  "chips": [
+    { "id": "chip-products", "label": "Продукты банка" },
+    { "id": "chip-tariffs", "label": "Тарифы" },
+    { "id": "chip-family", "label": "Для семьи" },
+    { "id": "chip-premium", "label": "Премиум" }
   ]
 }

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
   Put,
   UseGuards,
@@ -37,6 +38,21 @@ export class ContentController {
   @Get('published')
   getPublished() {
     return this.contentService.getByKind('published');
+  }
+
+  @Get('published/deposits')
+  getPublishedDeposits() {
+    return this.contentService.getPublishedDepositsPage();
+  }
+
+  @Get('published/deposits/:id')
+  getPublishedDepositById(@Param('id') id: string) {
+    return this.contentService.getPublishedDepositById(id);
+  }
+
+  @Get('published/offices')
+  getPublishedOffices() {
+    return this.contentService.getPublishedOfficesPage();
   }
 
   @Post('publish')

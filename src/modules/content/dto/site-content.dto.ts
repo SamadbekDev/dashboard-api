@@ -1,12 +1,12 @@
 import { plainToInstance, Transform, Type } from 'class-transformer';
 
 import {
-  ArrayMinSize,
+  ArrayMaxSize,
   IsArray,
-  IsInt,
+  IsBoolean,
+  IsNumber,
   IsOptional,
   IsString,
-  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -48,6 +48,16 @@ export function toLocalizedString({ value }: { value: unknown }): {
   return { ru: '', uz: '', en: '' };
 }
 
+/** Plain label — accepts LocalizedString → RU. */
+export function toPlainLabel({ value }: { value: unknown }): string {
+  if (typeof value === 'string') return cleanPart(value);
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const o = value as Record<string, unknown>;
+    return cleanPart(o.ru) || cleanPart(o.uz) || cleanPart(o.en);
+  }
+  return '';
+}
+
 /**
  * Must return a LocalizedStringDto *instance* — plain objects break
  * @ValidateNested() with "an unknown value was passed to the validate function".
@@ -62,24 +72,41 @@ function LocalizedField(): PropertyDecorator {
   };
 }
 
+function PlainLabelField(): PropertyDecorator {
+  return (target, propertyKey) => {
+    Transform(({ value }) => toPlainLabel({ value }))(target, propertyKey);
+    IsString()(target, propertyKey);
+  };
+}
+
 export class NavItemDto {
   @IsString()
   id: string;
 
-  @LocalizedField()
-  label: LocalizedStringDto;
+  @PlainLabelField()
+  label: string;
 
   @IsOptional()
   @IsString()
   href?: string;
 }
 
-export class HeaderDto {
+export class HeaderChipDto {
   @IsString()
-  logo: string;
+  id: string;
 
-  @LocalizedField()
-  logoText: LocalizedStringDto;
+  @PlainLabelField()
+  label: string;
+}
+
+export class HeaderDto {
+  @IsOptional()
+  @IsString()
+  logo?: string;
+
+  @IsOptional()
+  @PlainLabelField()
+  logoText?: string;
 
   @IsArray()
   @ValidateNested({ each: true })
@@ -91,19 +118,58 @@ export class HeaderDto {
   @Type(() => NavItemDto)
   utilityLinks: NavItemDto[];
 
-  @LocalizedField()
-  loginButtonText: LocalizedStringDto;
+  @IsOptional()
+  @PlainLabelField()
+  loginButtonText?: string;
 
-  @IsString()
-  language: string;
-
-  @LocalizedField()
-  menuButtonText: LocalizedStringDto;
+  @IsOptional()
+  @PlainLabelField()
+  menuButtonText?: string;
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => NavItemDto)
-  secondaryNav: NavItemDto[];
+  @Type(() => HeaderChipDto)
+  chips: HeaderChipDto[];
+}
+
+export class HeroSideCardDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  subtitle?: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  buttonText?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  buttonHref?: string;
+
+  @IsOptional()
+  @LocalizedField()
+  badge?: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  linkText?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  linkHref?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+
+  @IsOptional()
+  @IsString()
+  backgroundColor?: string;
 }
 
 export class HeroDto {
@@ -111,13 +177,7 @@ export class HeroDto {
   title: LocalizedStringDto;
 
   @LocalizedField()
-  highlightText: LocalizedStringDto;
-
-  @IsString()
-  backgroundColor: string;
-
-  @IsString()
-  image: string;
+  subtitle: LocalizedStringDto;
 
   @LocalizedField()
   buttonText: LocalizedStringDto;
@@ -125,50 +185,90 @@ export class HeroDto {
   @IsOptional()
   @IsString()
   buttonHref?: string;
-}
-
-export class ProductCardDto {
-  @IsString()
-  id: string;
-
-  @LocalizedField()
-  title: LocalizedStringDto;
-
-  @LocalizedField()
-  subtitle: LocalizedStringDto;
-
-  @IsString()
-  image: string;
 
   @IsOptional()
   @IsString()
-  href?: string;
+  image?: string;
+
+  @IsOptional()
+  @IsString()
+  backgroundColor?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => HeroSideCardDto)
+  sideCards: HeroSideCardDto[];
 }
 
-export class ProductTabDto {
+export class ProductItemDto {
   @IsString()
   id: string;
 
   @LocalizedField()
   label: LocalizedStringDto;
 
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ProductCardDto)
-  cards: ProductCardDto[];
+  @IsString()
+  icon: string;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  featured?: boolean;
 }
 
-export class ProductTabsDto {
+export class ProductsDto {
   @LocalizedField()
   title: LocalizedStringDto;
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => ProductTabDto)
-  tabs: ProductTabDto[];
+  @Type(() => ProductItemDto)
+  items: ProductItemDto[];
 }
 
-export class PromoSlideDto {
+export class DepositTabDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  label: LocalizedStringDto;
+
+  @IsString()
+  filter: string;
+}
+
+export class DepositGroupDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  category: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  badge: LocalizedStringDto;
+}
+
+export class DepositHighlightDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  icon: string;
+
+  @LocalizedField()
+  value: LocalizedStringDto;
+
+  @LocalizedField()
+  label: LocalizedStringDto;
+}
+
+export class DepositBenefitDto {
   @IsString()
   id: string;
 
@@ -178,122 +278,328 @@ export class PromoSlideDto {
   @LocalizedField()
   description: LocalizedStringDto;
 
+  @IsOptional()
+  @LocalizedField()
+  extra?: LocalizedStringDto;
+
+  @IsOptional()
   @IsString()
-  image: string;
+  extraHref?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+
+  @IsOptional()
+  @IsString()
+  variant?: string;
+}
+
+export class DepositStepItemDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  number: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  description: LocalizedStringDto;
+
+  @LocalizedField()
+  linkText: LocalizedStringDto;
 
   @IsOptional()
   @IsString()
   href?: string;
 }
 
-export class PromoCarouselDto {
-  @LocalizedField()
-  title: LocalizedStringDto;
+export class DepositCalculatorTermDto {
+  @IsString()
+  id: string;
 
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => PromoSlideDto)
-  slides: PromoSlideDto[];
+  @Type(() => Number)
+  @IsNumber()
+  months: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  rate: number;
 }
 
-export class CalculatorTabDto {
+export class DepositConditionDto {
   @IsString()
   id: string;
 
   @LocalizedField()
   label: LocalizedStringDto;
-}
 
-export class CalculatorTabsDto {
   @LocalizedField()
-  title: LocalizedStringDto;
+  value: LocalizedStringDto;
 
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CalculatorTabDto)
-  tabs: CalculatorTabDto[];
+  @IsOptional()
+  @LocalizedField()
+  hint?: LocalizedStringDto;
 }
 
-export class DepositStepDto {
+export class DepositDocumentDto {
   @IsString()
   id: string;
 
-  @IsInt()
-  @Min(1)
-  number: number;
-
-  @LocalizedField()
-  text: LocalizedStringDto;
-}
-
-export class DepositStepsDto {
   @LocalizedField()
   title: LocalizedStringDto;
 
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DepositStepDto)
-  steps: DepositStepDto[];
+  @LocalizedField()
+  date: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
 }
 
-export class CurrencyOptionDto {
+export class DepositDocumentLinkDto {
   @IsString()
   id: string;
 
   @LocalizedField()
   label: LocalizedStringDto;
+
+  @IsString()
+  href: string;
 }
 
-export class DepositCalculatorDto {
-  @LocalizedField()
-  offerBannerText: LocalizedStringDto;
+export class DepositOfficeDto {
+  @IsString()
+  id: string;
 
   @LocalizedField()
-  offerBannerButtonText: LocalizedStringDto;
+  name: LocalizedStringDto;
+
+  @LocalizedField()
+  address: LocalizedStringDto;
+
+  @LocalizedField()
+  hours: LocalizedStringDto;
+}
+
+export class DepositFaqDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  question: LocalizedStringDto;
+
+  @LocalizedField()
+  answer: LocalizedStringDto;
+}
+
+export class DepositDetailsDto {
+  @LocalizedField()
+  heroTitle: LocalizedStringDto;
+
+  @LocalizedField()
+  heroSubtitle: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LocalizedStringDto)
+  heroBullets: LocalizedStringDto[];
+
+  @LocalizedField()
+  heroPrimaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  heroPrimaryHref?: string;
+
+  @LocalizedField()
+  heroSecondaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  heroSecondaryHref?: string;
+
+  @IsString()
+  heroImage: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositHighlightDto)
+  highlights: DepositHighlightDto[];
+
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => DepositBenefitDto)
+  benefits: DepositBenefitDto[];
+
+  @LocalizedField()
+  stepsTitle: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositStepItemDto)
+  steps: DepositStepItemDto[];
+
+  @LocalizedField()
+  calculatorTitle: LocalizedStringDto;
+
+  @Type(() => Number)
+  @IsNumber()
+  calculatorRate: number;
+
+  @LocalizedField()
+  calculatorRateCaption: LocalizedStringDto;
+
+  @IsString()
+  calculatorImage: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositCalculatorTermDto)
+  calculatorTerms: DepositCalculatorTermDto[];
+
+  @Type(() => Number)
+  @IsNumber()
+  calculatorMin: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  calculatorMax: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  calculatorDefault: number;
+
+  @IsString()
+  calculatorCurrency: string;
+
+  @LocalizedField()
+  conditionsTitle: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositConditionDto)
+  conditions: DepositConditionDto[];
+
+  @LocalizedField()
+  documentsTitle: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositDocumentDto)
+  documents: DepositDocumentDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositDocumentLinkDto)
+  documentLinks: DepositDocumentLinkDto[];
+
+  @LocalizedField()
+  officesTitle: LocalizedStringDto;
+
+  @LocalizedField()
+  city: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositOfficeDto)
+  offices: DepositOfficeDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositOfficeDto)
+  atms: DepositOfficeDto[];
+
+  @IsString()
+  mapEmbedUrl: string;
+
+  @LocalizedField()
+  faqTitle: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositFaqDto)
+  faq: DepositFaqDto[];
+
+  @LocalizedField()
+  faqMoreText: LocalizedStringDto;
+}
+
+export class DepositProductDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  category: string;
 
   @LocalizedField()
   title: LocalizedStringDto;
 
   @LocalizedField()
-  currencyLabel: LocalizedStringDto;
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CurrencyOptionDto)
-  currencyOptions: CurrencyOptionDto[];
+  description: LocalizedStringDto;
 
   @LocalizedField()
-  termLabel: LocalizedStringDto;
-
-  @LocalizedField()
-  amountLabel: LocalizedStringDto;
-
-  @LocalizedField()
-  replenishableLabel: LocalizedStringDto;
-
-  @IsString()
-  rateBoxColor: string;
+  rate: LocalizedStringDto;
 
   @LocalizedField()
   rateLabel: LocalizedStringDto;
 
   @LocalizedField()
-  yieldLabel: LocalizedStringDto;
+  amount: LocalizedStringDto;
 
   @LocalizedField()
-  endAmountLabel: LocalizedStringDto;
+  amountLabel: LocalizedStringDto;
 
   @LocalizedField()
-  legalText: LocalizedStringDto;
+  term: LocalizedStringDto;
 
   @LocalizedField()
-  resultLabel: LocalizedStringDto;
+  termLabel: LocalizedStringDto;
 
   @LocalizedField()
-  resultNote: LocalizedStringDto;
+  primaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  primaryHref?: string;
 
   @LocalizedField()
-  ctaText: LocalizedStringDto;
+  secondaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  secondaryHref?: string;
+
+  @IsString()
+  image: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DepositDetailsDto)
+  details?: DepositDetailsDto;
+}
+
+export class DepositsDto {
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositTabDto)
+  tabs: DepositTabDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositGroupDto)
+  groups: DepositGroupDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositProductDto)
+  products: DepositProductDto[];
 }
 
 export class CurrencyRateDto {
@@ -306,17 +612,84 @@ export class CurrencyRateDto {
   @LocalizedField()
   name: LocalizedStringDto;
 
-  @IsString()
-  sell: string;
-
-  @IsString()
-  buy: string;
+  @IsNumber()
+  rate: number;
 
   @IsString()
   flag: string;
 }
 
-export class ServiceCardDto {
+export class CurrencyDto {
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  haveLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  wantLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  amountLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  currencyLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  seeAllText: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  seeAllHref?: string;
+
+  @IsString()
+  defaultFrom: string;
+
+  @IsString()
+  defaultTo: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CurrencyRateDto)
+  rates: CurrencyRateDto[];
+}
+
+export class OfferSlideDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  tag: LocalizedStringDto;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsString()
+  image: string;
+
+  @LocalizedField()
+  ctaText: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  href?: string;
+
+  @IsOptional()
+  @IsString()
+  backgroundColor?: string;
+}
+
+export class OffersDto {
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OfferSlideDto)
+  slides: OfferSlideDto[];
+}
+
+export class NewsItemDto {
   @IsString()
   id: string;
 
@@ -324,111 +697,242 @@ export class ServiceCardDto {
   title: LocalizedStringDto;
 
   @LocalizedField()
-  description: LocalizedStringDto;
+  category: LocalizedStringDto;
 
   @IsString()
-  icon: string;
+  date: string;
 
   @IsOptional()
   @IsString()
   href?: string;
 }
 
-export class ServicesDto {
-  @LocalizedField()
-  title: LocalizedStringDto;
-
-  @LocalizedField()
-  ratesTitle: LocalizedStringDto;
-
-  @LocalizedField()
-  ratesDropdownLabel: LocalizedStringDto;
-
-  @LocalizedField()
-  moreCurrenciesText: LocalizedStringDto;
-
-  @IsOptional()
-  @IsString()
-  moreCurrenciesHref?: string;
-
-  @LocalizedField()
-  ratesDisclaimer: LocalizedStringDto;
-
-  @LocalizedField()
-  ratesDisclaimerLinkText: LocalizedStringDto;
-
-  @IsOptional()
-  @IsString()
-  ratesDisclaimerLinkHref?: string;
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CurrencyRateDto)
-  currencies: CurrencyRateDto[];
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ServiceCardDto)
-  cards: ServiceCardDto[];
-}
-
-export class InstantCardFeatureDto {
-  @IsString()
-  id: string;
-
-  @LocalizedField()
-  title: LocalizedStringDto;
-
-  @LocalizedField()
-  description: LocalizedStringDto;
-}
-
-export class InstantCardDto {
+export class NewsPromoDto {
   @LocalizedField()
   title: LocalizedStringDto;
 
   @LocalizedField()
   subtitle: LocalizedStringDto;
 
-  @IsString()
-  image: string;
+  @LocalizedField()
+  ctaText: LocalizedStringDto;
 
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => InstantCardFeatureDto)
-  features: InstantCardFeatureDto[];
+  @IsOptional()
+  @IsString()
+  href?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
 
-export class MobileAppDto {
+export class NewsDto {
   @LocalizedField()
   title: LocalizedStringDto;
 
-  @LocalizedField()
-  promoText: LocalizedStringDto;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => NewsItemDto)
+  items: NewsItemDto[];
 
+  @ValidateNested()
+  @Type(() => NewsPromoDto)
+  promo: NewsPromoDto;
+}
+
+export class CalculatorTabDto {
   @IsString()
-  icon: string;
+  id: string;
 
+  @LocalizedField()
+  label: LocalizedStringDto;
+}
+
+export class CalculatorToggleDto {
   @IsString()
-  backgroundColor: string;
+  id: string;
 
   @LocalizedField()
-  androidButtonText: LocalizedStringDto;
-
-  @LocalizedField()
-  iosButtonText: LocalizedStringDto;
+  label: LocalizedStringDto;
 
   @IsOptional()
-  @IsString()
-  androidHref?: string;
+  @IsBoolean()
+  defaultOn?: boolean;
+}
 
-  @IsOptional()
-  @IsString()
-  iosHref?: string;
+export class CalculatorDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorTabDto)
+  tabs: CalculatorTabDto[];
+
+  @LocalizedField()
+  resultLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  resultNote: LocalizedStringDto;
+
+  @LocalizedField()
+  amountLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  termLabel: LocalizedStringDto;
+
+  @IsNumber()
+  amountMin: number;
+
+  @IsNumber()
+  amountMax: number;
+
+  @IsNumber()
+  amountDefault: number;
+
+  @IsNumber()
+  termMinMonths: number;
+
+  @IsNumber()
+  termMaxMonths: number;
+
+  @IsNumber()
+  termDefaultMonths: number;
 
   @IsArray()
-  @IsString({ each: true })
-  mockups: string[];
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorToggleDto)
+  toggles: CalculatorToggleDto[];
+
+  @LocalizedField()
+  primaryCta: LocalizedStringDto;
+
+  @LocalizedField()
+  secondaryCta: LocalizedStringDto;
+
+  @LocalizedField()
+  disclaimer: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  backgroundImage?: string;
+}
+
+export class TrastpayDto {
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LocalizedStringDto)
+  @Transform(({ value }) =>
+    Array.isArray(value)
+      ? value.map((item) =>
+          plainToInstance(LocalizedStringDto, toLocalizedString({ value: item })),
+        )
+      : [],
+  )
+  paragraphs: LocalizedStringDto[];
+
+  @LocalizedField()
+  ctaText: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  ctaHref?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+}
+
+export class FooterLinkDto {
+  @IsString()
+  id: string;
+
+  @PlainLabelField()
+  label: string;
+
+  @IsString()
+  href: string;
+}
+
+export class FooterColumnDto {
+  @IsString()
+  id: string;
+
+  @IsOptional()
+  @PlainLabelField()
+  title?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FooterLinkDto)
+  links: FooterLinkDto[];
+}
+
+export class FooterPhoneDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  number: string;
+
+  @PlainLabelField()
+  note: string;
+}
+
+export class FooterSocialDto {
+  @IsString()
+  id: string;
+
+  @PlainLabelField()
+  label: string;
+
+  @IsString()
+  href: string;
+}
+
+export class FooterQrDto {
+  @IsString()
+  id: string;
+
+  @PlainLabelField()
+  label: string;
+
+  @IsString()
+  image: string;
+}
+
+export class FooterDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FooterPhoneDto)
+  phones: FooterPhoneDto[];
+
+  @PlainLabelField()
+  socialLabel: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FooterSocialDto)
+  social: FooterSocialDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FooterColumnDto)
+  columns: FooterColumnDto[];
+
+  @PlainLabelField()
+  mobileTitle: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FooterQrDto)
+  qr: FooterQrDto[];
+
+  @PlainLabelField()
+  copyright: string;
+
+  @PlainLabelField()
+  license: string;
 }
 
 export class SiteContentDto {
@@ -442,34 +946,35 @@ export class SiteContentDto {
   hero: HeroDto;
 
   @ValidateNested()
-  @Type(() => ProductTabsDto)
-  productTabs: ProductTabsDto;
+  @Type(() => ProductsDto)
+  products: ProductsDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DepositsDto)
+  deposits?: DepositsDto;
 
   @ValidateNested()
-  @Type(() => PromoCarouselDto)
-  promoCarousel: PromoCarouselDto;
+  @Type(() => CurrencyDto)
+  currency: CurrencyDto;
 
   @ValidateNested()
-  @Type(() => CalculatorTabsDto)
-  calculatorTabs: CalculatorTabsDto;
+  @Type(() => OffersDto)
+  offers: OffersDto;
 
   @ValidateNested()
-  @Type(() => DepositStepsDto)
-  depositSteps: DepositStepsDto;
+  @Type(() => NewsDto)
+  news: NewsDto;
 
   @ValidateNested()
-  @Type(() => DepositCalculatorDto)
-  depositCalculator: DepositCalculatorDto;
+  @Type(() => CalculatorDto)
+  calculator: CalculatorDto;
 
   @ValidateNested()
-  @Type(() => ServicesDto)
-  services: ServicesDto;
+  @Type(() => TrastpayDto)
+  trastpay: TrastpayDto;
 
   @ValidateNested()
-  @Type(() => InstantCardDto)
-  instantCard: InstantCardDto;
-
-  @ValidateNested()
-  @Type(() => MobileAppDto)
-  mobileApp: MobileAppDto;
+  @Type(() => FooterDto)
+  footer: FooterDto;
 }
