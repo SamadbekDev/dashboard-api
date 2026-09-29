@@ -1,3 +1,5 @@
+import { MOCK_CONTENT } from './data/mock-content';
+
 const t = (ru: string, uz = '', en = '') => ({ ru, uz, en });
 
 export const DEFAULT_DEPOSITS_HEADER = {
@@ -14,6 +16,8 @@ export const DEFAULT_DEPOSITS_HEADER = {
   loginButtonText: 'Войти',
   loginHref: '#',
 };
+
+export const DEFAULT_CARDS_HEADER = DEFAULT_DEPOSITS_HEADER;
 
 export const DEFAULT_OFFICES_MAP = {
   officesTitle: t(
@@ -193,6 +197,364 @@ export function buildDepositsPage(content: Record<string, unknown>) {
     groups: deposits.groups,
     products: deposits.products.map(resolveProductImage),
     footer: content.footer,
+  };
+}
+
+type CardProduct = {
+  id: string;
+  category: string;
+  groupId: string;
+  title?: I18n;
+  image: string;
+  primaryHref?: string;
+  [key: string]: unknown;
+};
+
+export function buildCardsPage(content: Record<string, unknown>) {
+  const resolveCardImage = (p: CardProduct) => ({
+    ...p,
+    primaryHref: p.primaryHref || `/karty/${p.id}`,
+  });
+
+  if (content.cardsPage && typeof content.cardsPage === 'object') {
+    const page = content.cardsPage as {
+      products?: CardProduct[];
+      [key: string]: unknown;
+    };
+    if (Array.isArray(page.products) && page.products.length > 0) {
+      return {
+        ...page,
+        products: page.products.map(resolveCardImage),
+        footer: page.footer || content.footer,
+      };
+    }
+  }
+
+  const publishedCards = content.cards as
+    | {
+        title: I18n;
+        tabs: unknown[];
+        groups: unknown[];
+        products: CardProduct[];
+      }
+    | undefined;
+
+  const seedCards = MOCK_CONTENT.cards as {
+    title: I18n;
+    tabs: unknown[];
+    groups: unknown[];
+    products: CardProduct[];
+  };
+
+  const cards =
+    (publishedCards?.products?.length ?? 0) > 0 ? publishedCards! : seedCards;
+
+  return {
+    header: DEFAULT_CARDS_HEADER,
+    title: cards.title,
+    tabs: cards.tabs,
+    groups: cards.groups,
+    products: cards.products.map(resolveCardImage),
+    footer: content.footer,
+  };
+}
+
+function categoryBreadcrumb(category: string) {
+  if (category === 'fx') {
+    return t('Валютные карты', 'Valyuta kartalari', 'FX cards');
+  }
+  if (category === 'credit') {
+    return t('Кредитные карты', 'Kredit kartalar', 'Credit cards');
+  }
+  return t('Дебетовые карты', 'Debet kartalar', 'Debit cards');
+}
+
+export function buildCardDetail(
+  content: Record<string, unknown>,
+  id: string,
+) {
+  const cardsPage = buildCardsPage(content) as {
+    header?: unknown;
+    products: CardProduct[];
+    footer?: unknown;
+  } | null;
+
+  if (!cardsPage?.products?.length) return null;
+
+  const product = cardsPage.products.find((p) => p.id === id);
+  if (!product) return null;
+
+  const officesPage = buildOfficesPage(content) as Record<string, unknown>;
+  const suggested = cardsPage.products
+    .filter((p) => p.id !== id)
+    .slice(0, 5)
+    .map((p) => ({
+      ...p,
+      primaryCta: t('Подробнее', 'Batafsil', 'Details'),
+      primaryHref: `/karty/${p.id}`,
+      secondaryCta: t(
+        'Заказать карту',
+        'Kartani buyurtma qilish',
+        'Order card',
+      ),
+      secondaryHref: '#',
+    }));
+
+  const title = product.title as I18n | undefined;
+  const isFx = product.category === 'fx';
+  const titleRu = title?.ru || '';
+
+  return {
+    header: cardsPage.header || DEFAULT_CARDS_HEADER,
+    product,
+    breadcrumbs: [
+      { label: t('Карты', 'Kartalar', 'Cards'), href: '/karty' },
+      { label: categoryBreadcrumb(product.category), href: '/karty' },
+      { label: product.title },
+    ],
+    heroTitle: isFx
+      ? t(
+          `Валютные карты ${titleRu}`,
+          `Valyuta kartalari ${title?.uz || titleRu}`,
+          `${title?.en || titleRu} FX cards`,
+        )
+      : t(
+          titleRu.includes('VISA') || titleRu === 'Visa'
+            ? 'Валютные карты VISA'
+            : titleRu,
+          title?.uz || titleRu,
+          title?.en || titleRu,
+        ),
+    heroSubtitle: t(
+      'Выбирайте карту с кешбэком, бесплатным обслуживанием и процентами на остаток. Оформление онлайн за 5 минут.',
+      'Keshbek, bepul xizmat va qoldiq foizi bilan kartani tanlang. Onlayn rasmiylashtirish 5 daqiqada.',
+      'Choose a card with cashback, free service and interest on balance. Apply online in 5 minutes.',
+    ),
+    heroBullets: [
+      t(
+        'Повышенная ставка для клиентов, получающих зарплату или пенсию в Трастбанке',
+        'Trastbankda maosh yoki pensiya oluvchilar uchun oshirilgan stavka',
+        'Higher rate for Trastbank salary and pension clients',
+      ),
+      t(
+        'Специальные предложения по надбавкам',
+        'Qo‘shimcha ustamalar bo‘yicha maxsus takliflar',
+        'Special bonus offers',
+      ),
+    ],
+    heroPrimaryCta: t(
+      'Оформить карту',
+      'Kartani rasmiylashtirish',
+      'Order card',
+    ),
+    heroPrimaryHref: '#',
+    heroImage: product.image,
+    highlights: [
+      {
+        id: 'service',
+        icon: 'amount',
+        value: t('Бесплатно', 'Bepul', 'Free'),
+        label: t('Обслуживание', 'Xizmat', 'Service'),
+      },
+      {
+        id: 'cashback',
+        icon: 'rate',
+        value: t('до 3%', '3% gacha', 'up to 3%'),
+        label: t('Кэшбек', 'Keshbek', 'Cashback'),
+      },
+      {
+        id: 'term',
+        icon: 'term',
+        value: t('1 день', '1 kun', '1 day'),
+        label: t(
+          'Срок выпуск карты',
+          'Karta chiqarish muddati',
+          'Card issuance time',
+        ),
+      },
+      {
+        id: 'fee',
+        icon: 'safe',
+        value: t('Без комисси', 'Komissiyasiz', 'No fee'),
+        label: t(
+          'Оплата по всему Узбекистану',
+          'Butun O‘zbekiston bo‘ylab to‘lov',
+          'Payments across Uzbekistan',
+        ),
+      },
+    ],
+    stepsTitle: t(
+      'Как открыть карту',
+      'Kartani qanday ochish mumkin',
+      'How to open a card',
+    ),
+    steps: [
+      {
+        id: 's1',
+        number: '1',
+        title: t('Оставьте заявку', 'Ariza qoldiring', 'Leave a request'),
+        description: t(
+          'Оставьте заявку. Заполните данные для оформления карты',
+          'Ariza qoldiring. Kartani rasmiylashtirish uchun ma’lumotlarni to‘ldiring',
+          'Submit a request and fill in the details to issue the card',
+        ),
+        linkText: t('Выбрать отделение', 'Bo‘limni tanlash', 'Select branch'),
+        href: '#offices',
+      },
+      {
+        id: 's2',
+        number: '2',
+        title: t(
+          'Получите SMS о готовности',
+          'Tayyorligi haqida SMS oling',
+          'Get an SMS when ready',
+        ),
+        description: t(
+          'Пришлем сообщение, как только ваша карта будет готова',
+          'Kartangiz tayyor bo‘lishi bilanoq xabar yuboramiz',
+          'We’ll message you as soon as your card is ready',
+        ),
+        linkText: t('Выбрать вклад', 'Omonatni tanlash', 'Select deposit'),
+        href: '/vklady',
+      },
+      {
+        id: 's3',
+        number: '3',
+        title: t('Получите карту', 'Kartani oling', 'Receive the card'),
+        description: t(
+          'Заберите готовую карту с отделения',
+          'Tayyor kartani bo‘limdan olib keting',
+          'Pick up the ready card at a branch',
+        ),
+        linkText: t(
+          'Скачать приложение',
+          'Ilovani yuklab olish',
+          'Download the app',
+        ),
+        href: '#',
+      },
+    ],
+    ...officesPage,
+    suggestedTitle: t(
+      'Вам также подойдет',
+      'Sizga ham mos keladi',
+      'You might also like',
+    ),
+    suggested,
+    virtualOnline: {
+      title: t(
+        'Вы можете оформить\nВиртуальную карту онлайн',
+        'Virtual kartani\nonlayn rasmiylashtirishingiz mumkin',
+        'You can get a\nVirtual card online',
+      ),
+      subtitle: t(
+        'Для открытия карты нужно скачать приложение',
+        'Kartani ochish uchun ilovani yuklab olish kerak',
+        'To open a card, download the mobile app',
+      ),
+      image: '/images/cards/virtual-card.png',
+      stepsTitle: t(
+        'Как открыть карту',
+        'Kartani qanday ochish mumkin',
+        'How to open a card',
+      ),
+      steps: [
+        {
+          id: 'v1',
+          number: '1',
+          title: t(
+            'Скачать приложение',
+            'Ilovani yuklab olish',
+            'Download the app',
+          ),
+          description: t(
+            'Вам необходимо скачать мобильное приложение банка',
+            'Bank mobil ilovasini yuklab olishingiz kerak',
+            'You need to download the bank’s mobile app',
+          ),
+          linkText: t('Узнать больше', 'Batafsil', 'Learn more'),
+          href: '#',
+        },
+        {
+          id: 'v2',
+          number: '2',
+          title: t(
+            'Пройти идентификацию',
+            'Identifikatsiyadan o‘tish',
+            'Complete identification',
+          ),
+          description: t(
+            'Дальше вам необходимо пройти идентификацию в мобильном приложении.',
+            'Keyin mobil ilovada identifikatsiyadan o‘tishingiz kerak.',
+            'Next, complete identification in the mobile app.',
+          ),
+          linkText: t('Подробнее', 'Batafsil', 'Details'),
+          href: '#',
+        },
+        {
+          id: 'v3',
+          number: '3',
+          title: t('Получите карту', 'Kartani oling', 'Get the card'),
+          description: t(
+            'Переводите деньги близким и оплачивайте покупки в приложении банка',
+            'Yaqinlaringizga pul o‘tkazing va bank ilovasida xaridlar uchun to‘lang',
+            'Transfer money to loved ones and pay for purchases in the bank app',
+          ),
+          linkText: t(
+            'Скачать приложение',
+            'Ilovani yuklab olish',
+            'Download the app',
+          ),
+          href: '#',
+        },
+      ],
+      ctaText: t('Открыть карту', 'Kartani ochish', 'Open card'),
+      ctaHref: '#',
+    },
+    faqTitle: t(
+      'Частые вопросы',
+      'Tez-tez so‘raladigan savollar',
+      'Frequently asked questions',
+    ),
+    faq: [
+      {
+        id: 'q1',
+        question: t(
+          'Как можно открыть карту?',
+          'Kartani qanday ochish mumkin?',
+          'How can I open a card?',
+        ),
+        answer: t(
+          'Оформите заявку онлайн или обратитесь в любое отделение банка с паспортом.',
+          'Onlayn ariza qoldiring yoki pasport bilan istalgan bank bo‘limiga boring.',
+          'Apply online or visit any bank branch with your passport.',
+        ),
+      },
+      {
+        id: 'q2',
+        question: t(
+          'Сколько стоит обслуживание карты?',
+          'Karta xizmati qancha turadi?',
+          'How much does card maintenance cost?',
+        ),
+        answer: t(
+          'Для выбранных продуктов обслуживание бесплатное. Актуальные условия смотрите в тарифах.',
+          'Tanlangan mahsulotlar uchun xizmat bepul. Joriy shartlar tariflarda.',
+          'Selected products include free maintenance. See tariffs for current terms.',
+        ),
+      },
+      {
+        id: 'q3',
+        question: t('Есть ли кэшбэк?', 'Keshbek bormi?', 'Is there cashback?'),
+        answer: t(
+          'Да, по карте доступен кэшбэк до 3% в зависимости от категории покупок.',
+          'Ha, xarid toifasiga qarab 3% gacha keshbek mavjud.',
+          'Yes, cashback up to 3% is available depending on purchase category.',
+        ),
+      },
+    ],
+    faqMoreText: t('Еще 15 вопросов', 'Yana 15 ta savol', '15 more questions'),
+    footer: cardsPage.footer,
   };
 }
 
@@ -679,7 +1041,9 @@ export function buildHomePageContent(content: Record<string, unknown>) {
   const {
     depositsPage: _depositsPage,
     officesPage: _officesPage,
+    cardsPage: _cardsPage,
     deposits: _deposits,
+    cards: _cards,
     ...home
   } = content;
   return home;

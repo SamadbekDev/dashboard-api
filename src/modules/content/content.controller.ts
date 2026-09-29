@@ -50,6 +50,16 @@ export class ContentController {
     return this.contentService.getPublishedDepositById(id);
   }
 
+  @Get('published/cards')
+  getPublishedCards() {
+    return this.contentService.getPublishedCardsPage();
+  }
+
+  @Get('published/cards/:id')
+  getPublishedCardById(@Param('id') id: string) {
+    return this.contentService.getPublishedCardById(id);
+  }
+
   @Get('published/offices')
   getPublishedOffices() {
     return this.contentService.getPublishedOfficesPage();

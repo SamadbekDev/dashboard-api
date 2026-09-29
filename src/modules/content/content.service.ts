@@ -4,6 +4,8 @@ import { STATIC_HEADER } from './data/mock-content';
 import {
   buildDepositDetail,
   buildDepositsPage,
+  buildCardDetail,
+  buildCardsPage,
   buildHomePageContent,
   buildOfficesPage,
 } from './page-content.helper';
@@ -89,6 +91,36 @@ export class ContentService implements OnModuleInit {
     const detail = buildDepositDetail(doc.content, id);
     if (!detail) {
       throw new NotFoundException(`Deposit "${id}" not found`);
+    }
+    return {
+      content: detail,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedCardsPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const page = buildCardsPage(doc.content);
+    if (!page) {
+      throw new NotFoundException('Cards page content not found');
+    }
+    return {
+      content: page,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedCardById(id: string): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const detail = buildCardDetail(doc.content, id);
+    if (!detail) {
+      throw new NotFoundException(`Card "${id}" not found`);
     }
     return {
       content: detail,
