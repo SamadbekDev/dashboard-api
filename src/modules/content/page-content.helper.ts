@@ -1,5 +1,3 @@
-import { MOCK_CONTENT } from './data/mock-content';
-
 const t = (ru: string, uz = '', en = '') => ({ ru, uz, en });
 
 export const DEFAULT_DEPOSITS_HEADER = {
@@ -230,7 +228,7 @@ export function buildCardsPage(content: Record<string, unknown>) {
     }
   }
 
-  const publishedCards = content.cards as
+  const cards = content.cards as
     | {
         title: I18n;
         tabs: unknown[];
@@ -239,15 +237,9 @@ export function buildCardsPage(content: Record<string, unknown>) {
       }
     | undefined;
 
-  const seedCards = MOCK_CONTENT.cards as {
-    title: I18n;
-    tabs: unknown[];
-    groups: unknown[];
-    products: CardProduct[];
-  };
-
-  const cards =
-    (publishedCards?.products?.length ?? 0) > 0 ? publishedCards! : seedCards;
+  if (!cards?.products?.length) {
+    return null;
+  }
 
   return {
     header: DEFAULT_CARDS_HEADER,
