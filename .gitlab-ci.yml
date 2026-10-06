@@ -1,0 +1,79 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  HARBOR_HOST: harbor.trustbank.uz
+  HARBOR_PROJECT: trastbank-website
+  IMAGE: $HARBOR_HOST/$HARBOR_PROJECT/dashboard-api
+  # deploy target - web-trustbank-uz (apps); MongoDB lives on 172.16.104.41
+  DEPLOY_HOST: 172.16.104.40
+  DEPLOY_USER: runner
+  DEPLOY_PATH: /srv/project/dashboard-api
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_BUILDKIT: "1"
+
+build:
+  stage: build
+  image: docker:29
+  services:
+    - name: docker:29-dind
+      command: ["--tls=false"]
+  tags:
+    - runner-dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" -u "$HARBOR_USER" --password-stdin
+    - docker pull "$IMAGE:latest" || true
+    - >
+      docker build
+      --cache-from "$IMAGE:latest"
+      --build-arg BUILDKIT_INLINE_CACHE=1
+      -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
+      -t "$IMAGE:latest"
+      .
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+
+deploy:
+  stage: deploy
+  image: alpine:3
+  tags:
+    - runner-dind
+  needs: [build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+  environment:
+    name: dev
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+  script:
+    - |
+      ssh "$DEPLOY_USER@$DEPLOY_HOST" "
+        set -e
+        cd $DEPLOY_PATH
+        PREV=\$(grep '^IMAGE_TAG=' .env | cut -d= -f2)
+        sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=$CI_COMMIT_SHORT_SHA|' .env
+        docker compose pull
+        docker compose up -d --remove-orphans
+
+        for i in \$(seq 1 30); do
+          if curl -fsS http://127.0.0.1:4000/api/health >/dev/null; then
+            echo 'healthy: $CI_COMMIT_SHORT_SHA'
+            docker image prune -f >/dev/null
+            exit 0
+          fi
+          sleep 2
+        done
+
+        echo \"health check failed - rolling back to \$PREV\"
+        docker compose logs --tail=50 dashboard-api
+        sed -i \"s|^IMAGE_TAG=.*|IMAGE_TAG=\$PREV|\" .env
+        docker compose up -d
+        exit 1
+      "
