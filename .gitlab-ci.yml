@@ -11,7 +11,7 @@
 #
 # Server prerequisites on 172.16.104.40:
 #   - user "runner" in docker group, CI public key in authorized_keys
-#   - /srv/project/dashboard-api/{docker-compose.yml,app.env,.env}
+#   - /srv/project/dashboard-api/{docker-compose.yml,.env}
 #   - MongoDB on 172.16.104.41 (cms_user)
 # ===================================================================
 
@@ -19,7 +19,7 @@ variables:
   DEPLOY_SERVER: '172.16.104.40'
   DEPLOY_USER: 'runner'
   DEPLOY_PATH: '/srv/project/dashboard-api'
-  IMAGE: "${HB_REGISTRY}/trastbank-website/dashboard-api"
+  IMAGE: "${HB_REGISTRY}/trastpay-v2/dashboard-api"
   DOCKER_TLS_CERTDIR: ""
   DOCKER_HOST: tcp://docker:2375
 
