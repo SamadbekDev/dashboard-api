@@ -1,31 +1,45 @@
-stages:
-  - build
-  - deploy
+# ===================================================================
+# dashboard-api (Trastbank CMS backend) — GitLab CI/CD
+#
+# Flow: dev branch -> build image -> push to Harbor -> SSH to
+#       172.16.104.40, bump IMAGE_TAG in .env, compose up,
+#       health check /api/health, auto-rollback on failure.
+#
+# Uses global CI/CD variables:
+#   HB_REGISTRY, HB_USERNAME, HB_PASSWORD  - Harbor
+#   SSH_PRIVATE_KEY                        - File type, runner's key
+#
+# Server prerequisites on 172.16.104.40:
+#   - user "runner" in docker group, CI public key in authorized_keys
+#   - /srv/project/dashboard-api/{docker-compose.yml,app.env,.env}
+#   - MongoDB on 172.16.104.41 (cms_user)
+# ===================================================================
 
 variables:
-  HARBOR_HOST: harbor.trustbank.uz
-  HARBOR_PROJECT: trastbank-website
-  IMAGE: $HARBOR_HOST/$HARBOR_PROJECT/dashboard-api
-  # deploy target - web-trustbank-uz (apps); MongoDB lives on 172.16.104.41
-  DEPLOY_HOST: 172.16.104.40
-  DEPLOY_USER: runner
-  DEPLOY_PATH: /srv/project/dashboard-api
-  DOCKER_HOST: tcp://docker:2375
+  DEPLOY_SERVER: '172.16.104.40'
+  DEPLOY_USER: 'runner'
+  DEPLOY_PATH: '/srv/project/dashboard-api'
+  IMAGE: "${HB_REGISTRY}/trastbank-website/dashboard-api"
   DOCKER_TLS_CERTDIR: ""
-  DOCKER_BUILDKIT: "1"
+  DOCKER_HOST: tcp://docker:2375
 
-build:
-  stage: build
-  image: docker:29
+.global_rules: &global_rules
+  - if: '$CI_COMMIT_BRANCH == "dev"'
+
+stages:
+  - image-push-stage
+  - deploy
+
+image_push_stage:
+  stage: image-push-stage
+  image: docker:latest
+  rules: *global_rules
   services:
-    - name: docker:29-dind
+    - name: docker:dind
       command: ["--tls=false"]
-  tags:
-    - runner-dind
-  rules:
-    - if: $CI_COMMIT_BRANCH == "dev"
+  before_script:
+    - echo "$HB_PASSWORD" | docker login "$HB_REGISTRY" -u "$HB_USERNAME" --password-stdin
   script:
-    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" -u "$HARBOR_USER" --password-stdin
     - docker pull "$IMAGE:latest" || true
     - >
       docker build
@@ -36,44 +50,45 @@ build:
       .
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
+  tags:
+    - runner-dind
 
 deploy:
   stage: deploy
-  image: alpine:3
-  tags:
-    - runner-dind
-  needs: [build]
-  rules:
-    - if: $CI_COMMIT_BRANCH == "dev"
+  needs: [image_push_stage]
+  rules: *global_rules
   environment:
     name: dev
   before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+    - chmod 600 "$SSH_PRIVATE_KEY"
   script:
     - |
-      ssh "$DEPLOY_USER@$DEPLOY_HOST" "
+      printf '%s\n' "$HB_PASSWORD" | ssh -T -oStrictHostKeyChecking=no -i "$SSH_PRIVATE_KEY" "$DEPLOY_USER@$DEPLOY_SERVER" "
         set -e
-        cd $DEPLOY_PATH
+        cd '$DEPLOY_PATH'
+        echo '🔑 Logging into Harbor...'
+        docker login '$HB_REGISTRY' -u '$HB_USERNAME' --password-stdin
+
         PREV=\$(grep '^IMAGE_TAG=' .env | cut -d= -f2)
+        echo \"📥 Deploying $CI_COMMIT_SHORT_SHA (previous: \$PREV)\"
         sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=$CI_COMMIT_SHORT_SHA|' .env
         docker compose pull
         docker compose up -d --remove-orphans
 
         for i in \$(seq 1 30); do
           if curl -fsS http://127.0.0.1:4000/api/health >/dev/null; then
-            echo 'healthy: $CI_COMMIT_SHORT_SHA'
+            echo '✅ Healthy: $CI_COMMIT_SHORT_SHA'
             docker image prune -f >/dev/null
             exit 0
           fi
           sleep 2
         done
 
-        echo \"health check failed - rolling back to \$PREV\"
+        echo \"❌ Health check failed - rolling back to \$PREV\"
         docker compose logs --tail=50 dashboard-api
         sed -i \"s|^IMAGE_TAG=.*|IMAGE_TAG=\$PREV|\" .env
         docker compose up -d
         exit 1
       "
+  tags:
+    - runner-dind
