@@ -1,4 +1,6 @@
 import * as staticHeader from './static-header.json';
+import { DEFAULT_CARDS } from './default-cards';
+import { DEFAULT_CREDITS } from './default-credits';
 
 const t = (ru: string, uz = '', en = '') => ({ ru, uz, en });
 
@@ -549,16 +551,18 @@ export const MOCK_CONTENT = {
       {
         id: 'qr1',
         label: 'Для iOS и Android',
-        image: ph(80, 80, 'QR', 'ffffff', '000000'),
+        url: 'https://trastbank.uz/app',
       },
       {
         id: 'qr2',
         label: 'Для HarmonyOS',
-        image: ph(80, 80, 'QR2', 'ffffff', '000000'),
+        url: 'https://trastbank.uz/app/harmony',
       },
     ],
     copyright: '© 2026 АО «TRASTBANK»',
     license:
       'Лицензия на осуществление банковских операций Центрального банка Республики Узбекистан',
   },
+  credits: DEFAULT_CREDITS,
+  cards: DEFAULT_CARDS,
 };

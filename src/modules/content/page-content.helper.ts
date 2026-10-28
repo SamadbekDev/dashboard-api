@@ -145,17 +145,153 @@ function parseMonths(product: DepositProduct): number {
   return match ? Number(match[1]) : 12;
 }
 
+const DEFAULT_DEPOSIT_CALC_CHANNELS = [
+  {
+    id: 'online',
+    label: t('Онлайн вклад', 'Onlayn omonat', 'Online deposit'),
+  },
+  {
+    id: 'office',
+    label: t('В отделении офиса', 'Ofisda', 'At a branch'),
+  },
+];
+
+const DEFAULT_DEPOSIT_INFO = {
+  infoTitle: t('Полезная информация', 'Foydali ma’lumot', 'Useful information'),
+  infoImage: '',
+  infoTabs: [
+    { id: 'terms', label: t('Условия', 'Shartlar', 'Terms') },
+    { id: 'rates', label: t('Ставки', 'Stavkalar', 'Rates') },
+    { id: 'docs', label: t('Документы', 'Hujjatlar', 'Documents') },
+    {
+      id: 'max',
+      label: t(
+        'Услуга «Максимум выгоды»',
+        '«Maksimum foyda» xizmati',
+        'Maximum benefit service',
+      ),
+    },
+  ],
+  infoTabContent: [
+    {
+      id: 'terms',
+      title: t(
+        'Условия получения вклада',
+        'Omonat olish shartlari',
+        'Deposit eligibility terms',
+      ),
+      items: [
+        t(
+          'Гражданство Республики Узбекистан',
+          'O‘zbekiston Respublikasi fuqaroligi',
+          'Citizenship of Uzbekistan',
+        ),
+        t('Возраст от 18 лет', 'Yoshi 18 dan yuqori', 'Age from 18 years'),
+        t(
+          'Документ, удостоверяющий личность',
+          'Shaxsni tasdiqlovchi hujjat',
+          'Identity document',
+        ),
+        t(
+          'Открытие вклада онлайн или в отделении банка',
+          'Omonatni onlayn yoki bank bo‘limida ochish',
+          'Open a deposit online or at a branch',
+        ),
+      ],
+    },
+    {
+      id: 'rates',
+      title: t('Процентные ставки', 'Foiz stavkalari', 'Interest rates'),
+      items: [
+        t(
+          'Ставка зависит от срока и программы вклада',
+          'Stavka muddat va omonat dasturiga bog‘liq',
+          'Rate depends on term and deposit program',
+        ),
+      ],
+    },
+    {
+      id: 'docs',
+      title: t(
+        'Необходимые документы',
+        'Kerakli hujjatlar',
+        'Required documents',
+      ),
+      items: [
+        t('Паспорт или ID-карта', 'Pasport yoki ID-karta', 'Passport or ID card'),
+      ],
+    },
+    {
+      id: 'max',
+      title: t(
+        'Услуга «Максимум выгоды»',
+        '«Maksimum foyda» xizmati',
+        'Maximum benefit service',
+      ),
+      items: [
+        t(
+          'Дополнительная надбавка к ставке при выполнении условий акции',
+          'Aksiya shartlari bajarilganda stavkaga qo‘shimcha ustama',
+          'Extra rate boost when promo conditions are met',
+        ),
+      ],
+    },
+  ],
+};
+
+const DEFAULT_DEPOSIT_DOCUMENTS = {
+  title: t(
+    'Документы и образцы',
+    'Hujjatlar va namunalar',
+    'Documents and samples',
+  ),
+  items: [
+    {
+      id: 'd1',
+      title: t(
+        'Образец договора вклада',
+        'Omonat shartnomasi namunasi',
+        'Sample deposit agreement',
+      ),
+      date: t('PDF · скачать', 'PDF · yuklab olish', 'PDF · download'),
+      href: '#',
+    },
+    {
+      id: 'd2',
+      title: t(
+        'Информационный лист об основных условиях вклада',
+        'Omonatning asosiy shartlari haqida axborot varaqasi',
+        'Key deposit terms information sheet',
+      ),
+      date: t('PDF · скачать', 'PDF · yuklab olish', 'PDF · download'),
+      href: '#',
+    },
+    {
+      id: 'd3',
+      title: t(
+        'Чек-лист до оформления договора вклада',
+        'Omonat shartnomasini rasmiylashtirishdan oldingi chek-list',
+        'Checklist before signing a deposit agreement',
+      ),
+      date: t('PDF · скачать', 'PDF · yuklab olish', 'PDF · download'),
+      href: '#',
+    },
+  ],
+};
+
 export function buildDepositsPage(content: Record<string, unknown>) {
   const resolveProductImage = (p: DepositProduct) => {
     const detailsImage =
       p.details &&
       typeof p.details === 'object' &&
       typeof (p.details as { heroImage?: unknown }).heroImage === 'string'
-        ? (p.details as { heroImage: string }).heroImage
-        : undefined;
+        ? (p.details as { heroImage: string }).heroImage.trim()
+        : '';
+    const productImage = typeof p.image === 'string' ? p.image.trim() : '';
+    // Catalog edit (`product.image`) must win over a stale details.heroImage
     return {
       ...p,
-      image: detailsImage || p.image,
+      image: productImage || detailsImage,
       primaryHref: p.primaryHref || `/vklady/${p.id}`,
     };
   };
@@ -233,9 +369,12 @@ export function buildDepositDetail(
 
   if (product.details && typeof product.details === 'object') {
     const details = product.details as Record<string, unknown>;
-    const resolvedImage =
-      (typeof details.heroImage === 'string' && details.heroImage) ||
-      product.image;
+    const detailsHero =
+      typeof details.heroImage === 'string' ? details.heroImage.trim() : '';
+    const productImage =
+      typeof product.image === 'string' ? product.image.trim() : '';
+    // Prefer catalog image so CMS list upload updates the deposit page too
+    const resolvedImage = productImage || detailsHero;
     const resolvedProduct = { ...product, image: resolvedImage };
     const defaultHighlights = [
       {
@@ -295,26 +434,51 @@ export function buildDepositDetail(
         href: `/vklady/${p.id}`,
         image: p.image,
       })),
-      calculatorChannels: [
-        { id: 'online', label: t('Онлайн', 'Onlayn', 'Online') },
-        {
-          id: 'office',
-          label: t('В отделение банка', 'Bank bo‘limida', 'At a branch'),
-        },
-      ],
+      calculatorChannels:
+        Array.isArray(details.calculatorChannels) &&
+        details.calculatorChannels.length > 0
+          ? details.calculatorChannels
+          : DEFAULT_DEPOSIT_CALC_CHANNELS,
       calculatorImage:
         (typeof details.calculatorImage === 'string' && details.calculatorImage) ||
         resolvedImage,
+      infoTitle: details.infoTitle || DEFAULT_DEPOSIT_INFO.infoTitle,
+      infoImage:
+        (typeof details.infoImage === 'string' && details.infoImage) ||
+        DEFAULT_DEPOSIT_INFO.infoImage,
+      infoTabs:
+        Array.isArray(details.infoTabs) && details.infoTabs.length > 0
+          ? details.infoTabs
+          : DEFAULT_DEPOSIT_INFO.infoTabs,
+      infoTabContent:
+        Array.isArray(details.infoTabContent) &&
+        details.infoTabContent.length > 0
+          ? details.infoTabContent
+          : DEFAULT_DEPOSIT_INFO.infoTabContent,
+      documentsTitle: details.documentsTitle || DEFAULT_DEPOSIT_DOCUMENTS.title,
+      documents:
+        Array.isArray(details.documents) && details.documents.length > 0
+          ? details.documents
+          : DEFAULT_DEPOSIT_DOCUMENTS.items,
       offers: (content as { offers?: unknown }).offers || {
         title: t('Предложения для вас', 'Siz uchun takliflar', 'Offers for you'),
         slides: [],
       },
       footer: depositsPage.footer,
-      officesTitle: officesPage.officesTitle,
-      city: officesPage.city,
-      offices: officesPage.offices,
-      atms: officesPage.atms,
-      mapEmbedUrl: officesPage.mapEmbedUrl,
+      officesTitle:
+        details.officesTitle || officesPage.officesTitle,
+      city: details.city || officesPage.city,
+      offices:
+        Array.isArray(details.offices) && details.offices.length > 0
+          ? details.offices
+          : officesPage.offices,
+      atms:
+        Array.isArray(details.atms) && details.atms.length > 0
+          ? details.atms
+          : officesPage.atms,
+      mapEmbedUrl:
+        (typeof details.mapEmbedUrl === 'string' && details.mapEmbedUrl) ||
+        officesPage.mapEmbedUrl,
     };
   }
 
@@ -550,13 +714,7 @@ export function buildDepositDetail(
       'per year if interest is left on the deposit',
     ),
     calculatorImage: product.image,
-    calculatorChannels: [
-      { id: 'online', label: t('Онлайн', 'Onlayn', 'Online') },
-      {
-        id: 'office',
-        label: t('В отделение банка', 'Bank bo‘limida', 'At a branch'),
-      },
-    ],
+    calculatorChannels: DEFAULT_DEPOSIT_CALC_CHANNELS,
     calculatorTerms: terms,
     calculatorMin: minAmount,
     calculatorMax: maxAmount,
@@ -576,68 +734,12 @@ export function buildDepositDetail(
       href: `/vklady/${p.id}`,
       image: p.image,
     })),
+    ...DEFAULT_DEPOSIT_INFO,
     conditionsTitle: t('Условия', 'Shartlar', 'Terms'),
-    conditions: [
-      {
-        id: 'c1',
-        label: t('Валюта', 'Valyuta', 'Currency'),
-        value: isFx
-          ? t('Доллары США', 'AQSH dollari', 'US dollars')
-          : t('Сумы', 'So‘m', 'Uzbek soum'),
-      },
-      {
-        id: 'c2',
-        label: t('Открытие', 'Ochish', 'Opening'),
-        value: t('Онлайн, в офисе', 'Onlayn, ofisda', 'Online, in office'),
-      },
-      {
-        id: 'c3',
-        label: t('Пополнение', 'To‘ldirish', 'Top-up'),
-        value: t('Нет', 'Yo‘q', 'No'),
-      },
-      {
-        id: 'c4',
-        label: t('Срок действия', 'Amal qilish muddati', 'Term'),
-        value: t(
-          `${months * 30}–${months * 31} дней`,
-          `${months * 30}–${months * 31} kun`,
-          `${months * 30}–${months * 31} days`,
-        ),
-      },
-      {
-        id: 'c5',
-        label: t('Сумма', 'Summa', 'Amount'),
-        value: product.amount,
-      },
-    ],
-    documentsTitle: t('Документы', 'Hujjatlar', 'Documents'),
-    documents: [
-      {
-        id: 'd1',
-        title: t(
-          'Условия по вкладу',
-          'Omonat shartlari',
-          'Deposit terms',
-        ),
-        date: t(
-          'Действует с 01.09.2026',
-          '01.09.2026 dan amal qiladi',
-          'Effective from 01.09.2026',
-        ),
-        href: '#',
-      },
-    ],
-    documentLinks: [
-      {
-        id: 'dl1',
-        label: t(
-          'Правила оформления вкладов',
-          'Omonatlarni rasmiylashtirish qoidalari',
-          'Deposit processing rules',
-        ),
-        href: '#',
-      },
-    ],
+    conditions: [],
+    documentsTitle: DEFAULT_DEPOSIT_DOCUMENTS.title,
+    documents: DEFAULT_DEPOSIT_DOCUMENTS.items,
+    documentLinks: [],
     officesTitle: officesPage.officesTitle,
     city: officesPage.city,
     offices: officesPage.offices,
