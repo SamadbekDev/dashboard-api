@@ -75,16 +75,6 @@ export class ContentController {
     return this.contentService.getPublishedCreditById(id);
   }
 
-  @Get('published/cards')
-  getPublishedCards() {
-    return this.contentService.getPublishedCardsPage();
-  }
-
-  @Get('published/cards/:id')
-  getPublishedCardById(@Param('id') id: string) {
-    return this.contentService.getPublishedCardById(id);
-  }
-
   @Post('publish')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)
