@@ -33,7 +33,8 @@ export class MediaController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      // Hero / 3D renders often exceed 5MB; keep under typical reverse-proxy caps
+      limits: { fileSize: 20 * 1024 * 1024 },
     }),
   )
   upload(@UploadedFile() file: Express.Multer.File | undefined) {
@@ -48,14 +49,29 @@ export class MediaController {
     return this.mediaService.upload(file, 'website', true);
   }
 
+  /** Serve binary from MongoDB GridFS (legacy path kept for old URLs) */
+  @Get('file/:filename')
+  async getLocalFile(
+    @Param('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    const file = await this.mediaService.readFromMongo(filename);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(file.buffer);
+  }
+
   @Get(':id')
   async getFile(@Param('id') id: string, @Res() res: Response) {
     try {
-      const fileDetails = await this.mediaService.getById(id);
-      if (!fileDetails) {
-        throw new NotFoundException('Media not found');
+      const result = await this.mediaService.getById(id);
+      if (result.kind === 'buffer') {
+        res.setHeader('Content-Type', result.mimeType);
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.send(result.buffer);
+        return;
       }
-      res.redirect(fileDetails.url);
+      res.redirect(result.url);
     } catch (error) {
       if (error instanceof NotFoundException) {
         res.status(404).send('Media not found');

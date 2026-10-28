@@ -2,10 +2,18 @@ import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ContentRepository } from './content.repository';
 import { STATIC_HEADER } from './data/mock-content';
 import {
-  buildDepositDetail,
-  buildDepositsPage,
   buildCardDetail,
   buildCardsPage,
+  DEFAULT_CARDS,
+} from './data/default-cards';
+import {
+  buildCreditDetail,
+  buildCreditsCatalog,
+  DEFAULT_CREDITS,
+} from './data/default-credits';
+import {
+  buildDepositDetail,
+  buildDepositsPage,
   buildHomePageContent,
   buildOfficesPage,
 } from './page-content.helper';
@@ -22,6 +30,38 @@ export class ContentService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureSeeded();
+    await this.ensureCredits();
+    await this.ensureCards();
+  }
+
+  /** Existing drafts were saved before cards existed. Attach the section once. */
+  private async ensureCards() {
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      const cards = doc.content.cards as { products?: unknown[] } | undefined;
+      if (cards?.products?.length) continue;
+      await this.contentRepository.upsertByKind(kind, {
+        content: { ...doc.content, cards: DEFAULT_CARDS },
+        updatedAt: doc.updatedAt,
+        updatedBy: doc.updatedBy,
+      });
+    }
+  }
+
+  /** Existing drafts were saved before credits existed. Attach the section once. */
+  private async ensureCredits() {
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      const credits = doc.content.credits as { products?: unknown[] } | undefined;
+      if (credits?.products?.length) continue;
+      await this.contentRepository.upsertByKind(kind, {
+        content: { ...doc.content, credits: DEFAULT_CREDITS },
+        updatedAt: doc.updatedAt,
+        updatedBy: doc.updatedBy,
+      });
+    }
   }
 
   private async ensureSeeded() {
@@ -101,14 +141,36 @@ export class ContentService implements OnModuleInit {
     };
   }
 
-  async getPublishedCardsPage(): Promise<ContentResponseDto> {
+  async getPublishedCreditsPage(): Promise<ContentResponseDto> {
     const doc = await this.getPublishedDoc();
-    const page = buildCardsPage(doc.content);
-    if (!page) {
-      throw new NotFoundException('Cards page content not found');
+    return {
+      content: buildCreditsCatalog(doc.content),
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedCreditById(id: string): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    const detail = buildCreditDetail(doc.content, id);
+    if (!detail) {
+      throw new NotFoundException(`Credit "${id}" not found`);
     }
     return {
-      content: page,
+      content: detail,
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedCardsPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    return {
+      content: buildCardsPage(doc.content),
       meta: {
         updatedAt: new Date(doc.updatedAt).toISOString(),
         updatedBy: doc.updatedBy,

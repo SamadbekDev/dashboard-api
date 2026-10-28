@@ -47,6 +47,8 @@ next-env.d.ts
 # uploads (keep folder)
 /public/uploads/*
 !/public/uploads/.gitkeep
+/uploads
+!/uploads/.gitkeep
 
 # nest / runtime
 /.nest

@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   ValidateNested,
@@ -344,6 +345,35 @@ export class DepositConditionDto {
   hint?: LocalizedStringDto;
 }
 
+export class DepositCalculatorChannelDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  label: LocalizedStringDto;
+}
+
+export class DepositInfoTabDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  label: LocalizedStringDto;
+}
+
+export class DepositInfoTabContentDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LocalizedStringDto)
+  items: LocalizedStringDto[];
+}
+
 export class DepositDocumentDto {
   @IsString()
   id: string;
@@ -424,6 +454,10 @@ export class DepositDetailsDto {
   @IsString()
   heroImage: string;
 
+  @IsOptional()
+  @LocalizedField()
+  highlightsTitle?: LocalizedStringDto;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DepositHighlightDto)
@@ -438,23 +472,47 @@ export class DepositDetailsDto {
   @LocalizedField()
   stepsTitle: LocalizedStringDto;
 
+  @IsOptional()
+  @LocalizedField()
+  stepsSubtitle?: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  stepsCta?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  stepsCtaHref?: string;
+
+  @IsOptional()
+  @IsString()
+  stepsBannerImage?: string;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DepositStepItemDto)
   steps: DepositStepItemDto[];
 
+  @IsOptional()
   @LocalizedField()
-  calculatorTitle: LocalizedStringDto;
+  calculatorTitle?: LocalizedStringDto;
 
   @Type(() => Number)
   @IsNumber()
   calculatorRate: number;
 
+  @IsOptional()
   @LocalizedField()
-  calculatorRateCaption: LocalizedStringDto;
+  calculatorRateCaption?: LocalizedStringDto;
 
   @IsString()
   calculatorImage: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositCalculatorChannelDto)
+  calculatorChannels?: DepositCalculatorChannelDto[];
 
   @IsArray()
   @ValidateNested({ each: true })
@@ -476,13 +534,35 @@ export class DepositDetailsDto {
   @IsString()
   calculatorCurrency: string;
 
+  @IsOptional()
   @LocalizedField()
-  conditionsTitle: LocalizedStringDto;
+  infoTitle?: LocalizedStringDto;
 
+  @IsOptional()
+  @IsString()
+  infoImage?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositInfoTabDto)
+  infoTabs?: DepositInfoTabDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositInfoTabContentDto)
+  infoTabContent?: DepositInfoTabContentDto[];
+
+  @IsOptional()
+  @LocalizedField()
+  conditionsTitle?: LocalizedStringDto;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DepositConditionDto)
-  conditions: DepositConditionDto[];
+  conditions?: DepositConditionDto[];
 
   @LocalizedField()
   documentsTitle: LocalizedStringDto;
@@ -492,10 +572,11 @@ export class DepositDetailsDto {
   @Type(() => DepositDocumentDto)
   documents: DepositDocumentDto[];
 
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DepositDocumentLinkDto)
-  documentLinks: DepositDocumentLinkDto[];
+  documentLinks?: DepositDocumentLinkDto[];
 
   @LocalizedField()
   officesTitle: LocalizedStringDto;
@@ -1047,11 +1128,6 @@ export class SiteContentDto {
   @ValidateNested()
   @Type(() => DepositsDto)
   deposits?: DepositsDto;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => CardsDto)
-  cards?: CardsDto;
 
   @ValidateNested()
   @Type(() => CurrencyDto)

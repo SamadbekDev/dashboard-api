@@ -1,11 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type MediaDocument = HydratedDocument<MediaEntity>;
 
 @Schema({ collection: 'media', timestamps: true })
 export class MediaEntity {
-  @Prop({ required: true })
+  @Prop({ required: true, unique: true, index: true })
   filename: string;
 
   @Prop({ required: true })
@@ -16,6 +16,10 @@ export class MediaEntity {
 
   @Prop({ required: true })
   size: number;
+
+  /** GridFS file id — binary lives in MongoDB, not on disk */
+  @Prop({ type: Types.ObjectId })
+  gridFsId?: Types.ObjectId;
 
   @Prop()
   uploadedBy?: string;
