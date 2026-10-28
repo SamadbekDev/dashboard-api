@@ -1,0 +1,14 @@
+node_modules
+dist
+test
+coverage
+.git
+.gitlab-ci.yml
+.env
+.env.*
+!.env.example
+deploy
+*.md
+Dockerfile
+.dockerignore
+ 

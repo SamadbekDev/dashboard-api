@@ -14,6 +14,8 @@ export class RootController {
         published: 'GET /api/content/published',
         publishedDeposits: 'GET /api/content/published/deposits',
         publishedDepositById: 'GET /api/content/published/deposits/:id',
+        publishedCards: 'GET /api/content/published/cards',
+        publishedCardById: 'GET /api/content/published/cards/:id',
         publishedOffices: 'GET /api/content/published/offices',
         publishedCredits: 'GET /api/content/published/credits',
         publishedCreditById: 'GET /api/content/published/credits/:id',

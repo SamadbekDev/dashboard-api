@@ -683,6 +683,100 @@ export class DepositsDto {
   products: DepositProductDto[];
 }
 
+export class CardTabDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  label: LocalizedStringDto;
+
+  @IsString()
+  filter: string;
+}
+
+export class CardGroupDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  badge: LocalizedStringDto;
+}
+
+export class CardProductDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  category: string;
+
+  @IsString()
+  groupId: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  description: LocalizedStringDto;
+
+  @LocalizedField()
+  rate: LocalizedStringDto;
+
+  @LocalizedField()
+  rateLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  amount: LocalizedStringDto;
+
+  @LocalizedField()
+  amountLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  term: LocalizedStringDto;
+
+  @LocalizedField()
+  termLabel: LocalizedStringDto;
+
+  @LocalizedField()
+  primaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  primaryHref?: string;
+
+  @LocalizedField()
+  secondaryCta: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  secondaryHref?: string;
+
+  @IsString()
+  image: string;
+}
+
+export class CardsDto {
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CardTabDto)
+  tabs: CardTabDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CardGroupDto)
+  groups: CardGroupDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CardProductDto)
+  products: CardProductDto[];
+}
+
 export class CurrencyRateDto {
   @IsString()
   id: string;
@@ -979,7 +1073,7 @@ export class FooterQrDto {
   label: string;
 
   @IsString()
-  url: string;
+  image: string;
 }
 
 export class FooterDto {
@@ -1034,16 +1128,6 @@ export class SiteContentDto {
   @ValidateNested()
   @Type(() => DepositsDto)
   deposits?: DepositsDto;
-
-  /** Catalog and product pages. Plain object so CMS lists round-trip. */
-  @IsOptional()
-  @IsObject()
-  credits?: Record<string, unknown>;
-
-  /** Cards catalog. Plain object so CMS lists round-trip. */
-  @IsOptional()
-  @IsObject()
-  cards?: Record<string, unknown>;
 
   @ValidateNested()
   @Type(() => CurrencyDto)
