@@ -70,6 +70,11 @@ export class ContentController {
     return this.contentService.getPublishedCreditsPage();
   }
 
+  @Get('published/tariffs')
+  getPublishedTariffs() {
+    return this.contentService.getPublishedTariffsPage();
+  }
+
   @Get('published/credits/:id')
   getPublishedCreditById(@Param('id') id: string) {
     return this.contentService.getPublishedCreditById(id);

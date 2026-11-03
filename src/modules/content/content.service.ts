@@ -12,6 +12,10 @@ import {
   DEFAULT_CREDITS,
 } from './data/default-credits';
 import {
+  buildTariffsPage,
+  DEFAULT_TARIFFS,
+} from './data/default-tariffs';
+import {
   buildDepositDetail,
   buildDepositsPage,
   buildHomePageContent,
@@ -32,6 +36,7 @@ export class ContentService implements OnModuleInit {
     await this.ensureSeeded();
     await this.ensureCredits();
     await this.ensureCards();
+    await this.ensureTariffs();
   }
 
   /** Existing drafts were saved before cards existed. Attach the section once. */
@@ -58,6 +63,23 @@ export class ContentService implements OnModuleInit {
       if (credits?.products?.length) continue;
       await this.contentRepository.upsertByKind(kind, {
         content: { ...doc.content, credits: DEFAULT_CREDITS },
+        updatedAt: doc.updatedAt,
+        updatedBy: doc.updatedBy,
+      });
+    }
+  }
+
+  /** Existing drafts were saved before tariffs existed. Attach the section once. */
+  private async ensureTariffs() {
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      const tariffs = doc.content.tariffs as
+        | { individual?: unknown }
+        | undefined;
+      if (tariffs?.individual) continue;
+      await this.contentRepository.upsertByKind(kind, {
+        content: { ...doc.content, tariffs: DEFAULT_TARIFFS },
         updatedAt: doc.updatedAt,
         updatedBy: doc.updatedBy,
       });
@@ -145,6 +167,17 @@ export class ContentService implements OnModuleInit {
     const doc = await this.getPublishedDoc();
     return {
       content: buildCreditsCatalog(doc.content),
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedTariffsPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    return {
+      content: buildTariffsPage(doc.content),
       meta: {
         updatedAt: new Date(doc.updatedAt).toISOString(),
         updatedBy: doc.updatedBy,

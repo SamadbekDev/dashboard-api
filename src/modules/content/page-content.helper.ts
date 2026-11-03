@@ -719,7 +719,21 @@ export function buildDepositDetail(
   if (!product) return null;
 
   const officesPage = buildOfficesPage(content) as Record<string, unknown>;
-  const siblings = depositsPage.products.filter((p) => p.id !== id).slice(0, 2);
+  const siblings = depositsPage.products.filter((p) => p.id !== id);
+  const siblingSuggested = siblings.map((p, index) => ({
+    id: p.id,
+    title: p.title,
+    rate: p.rate,
+    amount: p.amount,
+    term: p.term,
+    badge:
+      index === 0
+        ? t('Рекомендуем', 'Tavsiya etamiz', 'Recommended')
+        : t('Новый продукт', 'Yangi mahsulot', 'New product'),
+    badgeColor: index === 0 ? '#0EA5E9' : '#56BB27',
+    href: `/vklady/${p.id}`,
+    image: p.image,
+  }));
 
   if (product.details && typeof product.details === 'object') {
     const details = product.details as Record<string, unknown>;
@@ -750,7 +764,6 @@ export function buildDepositDetail(
         label: product.termLabel,
       },
     ];
-
     return {
       ...details,
       product: resolvedProduct,
@@ -774,20 +787,8 @@ export function buildDepositDetail(
         },
         { label: product.title },
       ],
-      suggested: siblings.map((p, index) => ({
-        id: p.id,
-        title: p.title,
-        rate: p.rate,
-        amount: p.amount,
-        term: p.term,
-        badge:
-          index === 0
-            ? t('Рекомендуем', 'Tavsiya etamiz', 'Recommended')
-            : t('Новый продукт', 'Yangi mahsulot', 'New product'),
-        badgeColor: index === 0 ? '#0EA5E9' : '#56BB27',
-        href: `/vklady/${p.id}`,
-        image: p.image,
-      })),
+      // CMS editor for suggested cards is off for now — always from catalog siblings
+      suggested: siblingSuggested,
       calculatorChannels:
         Array.isArray(details.calculatorChannels) &&
         details.calculatorChannels.length > 0
@@ -1074,20 +1075,7 @@ export function buildDepositDetail(
     calculatorMax: maxAmount,
     calculatorDefault: defaultAmount,
     calculatorCurrency: currency,
-    suggested: siblings.map((p, index) => ({
-      id: p.id,
-      title: p.title,
-      rate: p.rate,
-      amount: p.amount,
-      term: p.term,
-      badge:
-        index === 0
-          ? t('Рекомендуем', 'Tavsiya etamiz', 'Recommended')
-          : t('Новый продукт', 'Yangi mahsulot', 'New product'),
-      badgeColor: index === 0 ? '#0EA5E9' : '#56BB27',
-      href: `/vklady/${p.id}`,
-      image: p.image,
-    })),
+    suggested: siblingSuggested,
     ...DEFAULT_DEPOSIT_INFO,
     conditionsTitle: t('Условия', 'Shartlar', 'Terms'),
     conditions: [],

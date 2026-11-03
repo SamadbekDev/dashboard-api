@@ -1,6 +1,7 @@
 import * as staticHeader from './static-header.json';
 import { DEFAULT_CARDS } from './default-cards';
 import { DEFAULT_CREDITS } from './default-credits';
+import { DEFAULT_TARIFFS } from './default-tariffs';
 
 const t = (ru: string, uz = '', en = '') => ({ ru, uz, en });
 
@@ -327,6 +328,7 @@ export const MOCK_CONTENT = {
     ],
   },
   cards: DEFAULT_CARDS,
+  tariffs: DEFAULT_TARIFFS,
   currency: {
     title: t('Курс валют', 'Valyuta kurslari', 'Exchange rates'),
     haveLabel: t('У меня есть', 'Menda bor', 'I have'),
@@ -491,6 +493,7 @@ export const MOCK_CONTENT = {
       'Preliminary calculation. Not an offer.',
     ),
     backgroundImage: ph(1400, 800, 'Coins', 'b8d4f0', 'ffffff'),
+    suggested: [],
   },
   trastpay: {
     title: t('Trastpay', 'Trastpay', 'Trastpay'),

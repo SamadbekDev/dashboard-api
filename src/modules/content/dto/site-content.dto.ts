@@ -353,6 +353,38 @@ export class DepositCalculatorChannelDto {
   label: LocalizedStringDto;
 }
 
+export class CalculatorSuggestedCardDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  rate: LocalizedStringDto;
+
+  @LocalizedField()
+  amount: LocalizedStringDto;
+
+  @LocalizedField()
+  term: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  badge?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  badgeColor?: string;
+
+  @IsString()
+  href: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+}
+
 export class DepositInfoTabDto {
   @IsString()
   id: string;
@@ -533,6 +565,12 @@ export class DepositDetailsDto {
 
   @IsString()
   calculatorCurrency: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorSuggestedCardDto)
+  suggested?: CalculatorSuggestedCardDto[];
 
   @IsOptional()
   @LocalizedField()
@@ -988,6 +1026,12 @@ export class CalculatorDto {
   @IsOptional()
   @IsString()
   backgroundImage?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorSuggestedCardDto)
+  suggested?: CalculatorSuggestedCardDto[];
 }
 
 export class TrastpayDto {
@@ -1072,8 +1116,14 @@ export class FooterQrDto {
   @PlainLabelField()
   label: string;
 
+  /** App / store link used to render QR on the homepage. */
   @IsString()
-  image: string;
+  url: string;
+
+  /** Legacy uploaded QR image — kept optional for old drafts. */
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
 
 export class FooterDto {
@@ -1128,6 +1178,24 @@ export class SiteContentDto {
   @ValidateNested()
   @Type(() => DepositsDto)
   deposits?: DepositsDto;
+
+  /**
+   * Cards catalog — stored as a free-form object so CMS product fields can
+   * evolve without breaking draft save (deep whitelist is too strict here).
+   */
+  @IsOptional()
+  @IsObject()
+  cards?: Record<string, unknown>;
+
+  /** Credits catalog + detail pages (same free-form reason as cards). */
+  @IsOptional()
+  @IsObject()
+  credits?: Record<string, unknown>;
+
+  /** Tariffs page (individual / corporate). */
+  @IsOptional()
+  @IsObject()
+  tariffs?: Record<string, unknown>;
 
   @ValidateNested()
   @Type(() => CurrencyDto)
