@@ -1,32 +1,27 @@
 # ===================================================================
-# homepage (Trastbank public site, Next.js 15) — GitLab CI/CD
+# dashboard-api (Trastbank CMS backend) — GitLab CI/CD
 #
-# Flow: default branch -> build image -> push to Harbor -> SSH to
+# Flow: dev branch -> build image -> push to Harbor -> SSH to
 #       172.16.104.40, bump IMAGE_TAG in .env, compose up,
-#       health check :3000, auto-rollback on failure.
+#       health check /api/health, auto-rollback on failure.
 #
 # Uses global CI/CD variables:
 #   HB_REGISTRY, HB_USERNAME, HB_PASSWORD  - Harbor
 #   SSH_PRIVATE_KEY                        - File type, runner's key
-#
-# NEXT_PUBLIC_API_URL is NOT baked in: the image is built with a
-# placeholder and docker-entrypoint.sh injects the value from the
-# server's docker-compose.yml at container start.
 # ===================================================================
 
 variables:
   DEPLOY_SERVER: '172.16.104.40'
   DEPLOY_USER: 'runner'
-  DEPLOY_PATH: '/srv/project/homepage'
-  SERVICE_NAME: 'homepage'
-  HEALTH_URL: 'http://127.0.0.1:3000/'
-  IMAGE: "${HB_REGISTRY}/trastpay-v2/homepage"
-  NEXT_PUBLIC_ENV: 'production'
+  DEPLOY_PATH: '/srv/project/dashboard-api'
+  SERVICE_NAME: 'dashboard-api'
+  HEALTH_URL: 'http://127.0.0.1:4000/api/health'
+  IMAGE: "${HB_REGISTRY}/trastpay-v2/dashboard-api"
   DOCKER_TLS_CERTDIR: ""
   DOCKER_HOST: tcp://docker:2375
 
 .global_rules: &global_rules
-  - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  - if: '$CI_COMMIT_BRANCH == "dev"'
 
 stages:
   - image-push-stage
@@ -47,7 +42,6 @@ image_push_stage:
       docker build
       --cache-from "$IMAGE:latest"
       --build-arg BUILDKIT_INLINE_CACHE=1
-      --build-arg NEXT_PUBLIC_ENV="$NEXT_PUBLIC_ENV"
       -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
       -t "$IMAGE:latest"
       .
@@ -61,7 +55,7 @@ deploy:
   needs: [image_push_stage]
   rules: *global_rules
   environment:
-    name: production
+    name: dev
   before_script:
     - chmod 600 "$SSH_PRIVATE_KEY"
   script:
