@@ -1072,8 +1072,14 @@ export class FooterQrDto {
   @PlainLabelField()
   label: string;
 
+  /** App / store link used to render QR on the homepage. */
   @IsString()
-  image: string;
+  url: string;
+
+  /** Legacy uploaded QR image — kept optional for old drafts. */
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
 
 export class FooterDto {
@@ -1128,6 +1134,24 @@ export class SiteContentDto {
   @ValidateNested()
   @Type(() => DepositsDto)
   deposits?: DepositsDto;
+
+  /**
+   * Cards catalog — stored as a free-form object so CMS product fields can
+   * evolve without breaking draft save (deep whitelist is too strict here).
+   */
+  @IsOptional()
+  @IsObject()
+  cards?: Record<string, unknown>;
+
+  /** Credits catalog + detail pages (same free-form reason as cards). */
+  @IsOptional()
+  @IsObject()
+  credits?: Record<string, unknown>;
+
+  /** Tariffs page (individual / corporate). */
+  @IsOptional()
+  @IsObject()
+  tariffs?: Record<string, unknown>;
 
   @ValidateNested()
   @Type(() => CurrencyDto)
