@@ -719,7 +719,7 @@ export function buildDepositDetail(
   if (!product) return null;
 
   const officesPage = buildOfficesPage(content) as Record<string, unknown>;
-  const siblings = depositsPage.products.filter((p) => p.id !== id).slice(0, 2);
+  const siblings = depositsPage.products.filter((p) => p.id !== id);
 
   if (product.details && typeof product.details === 'object') {
     const details = product.details as Record<string, unknown>;
