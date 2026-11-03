@@ -353,6 +353,38 @@ export class DepositCalculatorChannelDto {
   label: LocalizedStringDto;
 }
 
+export class CalculatorSuggestedCardDto {
+  @IsString()
+  id: string;
+
+  @LocalizedField()
+  title: LocalizedStringDto;
+
+  @LocalizedField()
+  rate: LocalizedStringDto;
+
+  @LocalizedField()
+  amount: LocalizedStringDto;
+
+  @LocalizedField()
+  term: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  badge?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  badgeColor?: string;
+
+  @IsString()
+  href: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+}
+
 export class DepositInfoTabDto {
   @IsString()
   id: string;
@@ -533,6 +565,12 @@ export class DepositDetailsDto {
 
   @IsString()
   calculatorCurrency: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorSuggestedCardDto)
+  suggested?: CalculatorSuggestedCardDto[];
 
   @IsOptional()
   @LocalizedField()
@@ -988,6 +1026,12 @@ export class CalculatorDto {
   @IsOptional()
   @IsString()
   backgroundImage?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CalculatorSuggestedCardDto)
+  suggested?: CalculatorSuggestedCardDto[];
 }
 
 export class TrastpayDto {

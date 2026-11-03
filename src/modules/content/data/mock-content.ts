@@ -493,6 +493,7 @@ export const MOCK_CONTENT = {
       'Preliminary calculation. Not an offer.',
     ),
     backgroundImage: ph(1400, 800, 'Coins', 'b8d4f0', 'ffffff'),
+    suggested: [],
   },
   trastpay: {
     title: t('Trastpay', 'Trastpay', 'Trastpay'),
