@@ -17,6 +17,8 @@ export const DEFAULT_DEPOSITS_HEADER = {
 
 export const DEFAULT_CARDS_HEADER = DEFAULT_DEPOSITS_HEADER;
 
+const TASHKENT = t('Ташкент', 'Toshkent', 'Tashkent');
+
 export const DEFAULT_OFFICES_MAP = {
   officesTitle: t(
     'Офисы банка и банкоматы',
@@ -24,6 +26,7 @@ export const DEFAULT_OFFICES_MAP = {
     'Bank offices and ATMs',
   ),
   city: t('Город Ташкент', 'Toshkent shahri', 'Tashkent city'),
+  defaultCity: t('Город Ташкент', 'Toshkent shahri', 'Tashkent city'),
   offices: [
     {
       id: 'o1',
@@ -33,11 +36,14 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Chilonzor tumani, Qatortol MFY, Chupon ota ko‘chasi, 9-mavze, 26-uy',
         'Tashkent, Chilanzar district, Katortol, Chupon Ota street, 9th block, 26',
       ),
+      city: TASHKENT,
       hours: t(
         'пн–пт: 09:00–17:00; сб, вс: выходной',
         'du–ju: 09:00–17:00; shanba, yakshanba: dam olish',
         'Mon–Fri: 09:00–17:00; Sat, Sun: closed',
       ),
+      lat: 41.2755,
+      lng: 69.2038,
     },
     {
       id: 'o2',
@@ -51,11 +57,14 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Olmazor tumani, Oltinsoy ko‘chasi, 27a-uy',
         'Tashkent, Almazar district, Oltinsoy street, 27a',
       ),
+      city: TASHKENT,
       hours: t(
         'пн–пт: 09:00–17:00; сб: 09:00–13:00; вс: выходной',
         'du–ju: 09:00–17:00; shanba: 09:00–13:00; yakshanba: dam olish',
         'Mon–Fri: 09:00–17:00; Sat: 09:00–13:00; Sun: closed',
       ),
+      lat: 41.362,
+      lng: 69.218,
     },
     {
       id: 'o3',
@@ -65,11 +74,14 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Yunusobod tumani, Minor MFY, 6-markaz, 88-uy',
         'Tashkent, Yunusabad district, Minor, 6th center, 88',
       ),
+      city: TASHKENT,
       hours: t(
         'пн–пт: 09:00–17:00; сб, вс: выходной',
         'du–ju: 09:00–17:00; shanba, yakshanba: dam olish',
         'Mon–Fri: 09:00–17:00; Sat, Sun: closed',
       ),
+      lat: 41.3455,
+      lng: 69.2855,
     },
     {
       id: 'o4',
@@ -83,11 +95,14 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Chilonzor tumani, Chilonzor 20A mavzesi, 4a-uy',
         'Tashkent, Chilanzar district, Chilanzar 20A, 4a',
       ),
+      city: TASHKENT,
       hours: t(
         'пн–пт: 09:00–17:00; сб, вс: выходной',
         'du–ju: 09:00–17:00; shanba, yakshanba: dam olish',
         'Mon–Fri: 09:00–17:00; Sat, Sun: closed',
       ),
+      lat: 41.285,
+      lng: 69.215,
     },
   ],
   atms: [
@@ -99,7 +114,10 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Chilonzor tumani, Bunyodkor shoh ko‘chasi, 1',
         'Tashkent, Chilanzar district, Bunyodkor avenue, 1',
       ),
+      city: TASHKENT,
       hours: t('Круглосуточно', '24 soat', '24/7'),
+      lat: 41.291,
+      lng: 69.212,
     },
     {
       id: 'a2',
@@ -109,7 +127,10 @@ export const DEFAULT_OFFICES_MAP = {
         'Toshkent shahri, Yunusobod tumani, Amir Temur ko‘chasi, 88',
         'Tashkent, Yunusabad district, Amir Temur street, 88',
       ),
+      city: TASHKENT,
       hours: t('Круглосуточно', '24 soat', '24/7'),
+      lat: 41.327,
+      lng: 69.281,
     },
   ],
   mapEmbedUrl:
@@ -715,19 +736,195 @@ export function buildCardDetail(
   };
 }
 
-export function buildOfficesPage(content: Record<string, unknown>) {
-  if (content.officesPage && typeof content.officesPage === 'object') {
-    return content.officesPage as Record<string, unknown>;
-  }
+type OfficePin = {
+  id: string;
+  name: unknown;
+  address: unknown;
+  hours: unknown;
+  city?: unknown;
+  lat?: number;
+  lng?: number;
+  type?: 'office' | 'atm';
+};
 
+/** CMS preview labels like "DYNAMIC: Город по умолчанию" must not leak to the site. */
+function isUsableLabel(value: string): boolean {
+  const s = value.trim();
+  if (!s) return false;
+  if (/^DYNAMIC:\s*/i.test(s)) return false;
+  return true;
+}
+
+function asI18nCity(value: unknown, fallback: I18n): I18n {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const o = value as Record<string, unknown>;
+    const ru = typeof o.ru === 'string' ? o.ru.trim() : '';
+    const uz = typeof o.uz === 'string' ? o.uz.trim() : '';
+    const en = typeof o.en === 'string' ? o.en.trim() : '';
+    if (!isUsableLabel(ru) && !isUsableLabel(uz) && !isUsableLabel(en)) {
+      return fallback;
+    }
+    return {
+      ru: isUsableLabel(ru) ? ru : fallback.ru,
+      uz: isUsableLabel(uz) ? uz : fallback.uz,
+      en: isUsableLabel(en) ? en : fallback.en,
+    };
+  }
+  if (typeof value === 'string' && isUsableLabel(value)) {
+    const s = value.trim();
+    return { ru: s, uz: s, en: s };
+  }
+  return fallback;
+}
+
+const DEFAULT_PIN_COORDS = new Map(
+  [...DEFAULT_OFFICES_MAP.offices, ...DEFAULT_OFFICES_MAP.atms].map((p) => [
+    p.id,
+    { lat: p.lat, lng: p.lng },
+  ]),
+);
+
+function coordsForPin(
+  id: string,
+  latRaw: unknown,
+  lngRaw: unknown,
+  index: number,
+): { lat: number; lng: number } {
+  const lat = Number(latRaw);
+  const lng = Number(lngRaw);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+  const known = DEFAULT_PIN_COORDS.get(id);
+  if (known) return known;
+  // Scatter unknown pins around Tashkent so every location still has a marker.
+  const angle = ((index * 137.5) * Math.PI) / 180;
+  const radius = 0.025 + (index % 5) * 0.008;
+  return {
+    lat: 41.3111 + Math.cos(angle) * radius,
+    lng: 69.2797 + Math.sin(angle) * radius,
+  };
+}
+
+function normalizeOfficePin(
+  raw: Record<string, unknown>,
+  fallbackType: 'office' | 'atm',
+  index = 0,
+): OfficePin | null {
+  if (typeof raw.id !== 'string' || !raw.id) return null;
+  const { lat, lng } = coordsForPin(raw.id, raw.lat, raw.lng, index);
+  return {
+    id: raw.id,
+    name: raw.name,
+    address: raw.address,
+    hours: raw.hours,
+    city: raw.city ?? TASHKENT,
+    lat,
+    lng,
+    type: raw.type === 'atm' || raw.type === 'office' ? raw.type : fallbackType,
+  };
+}
+
+function splitLocations(locations: unknown[]): {
+  offices: OfficePin[];
+  atms: OfficePin[];
+} {
+  const offices: OfficePin[] = [];
+  const atms: OfficePin[] = [];
+  locations.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
+    const pin = normalizeOfficePin(
+      item as Record<string, unknown>,
+      'office',
+      index,
+    );
+    if (!pin) return;
+    if (pin.type === 'atm') atms.push(pin);
+    else offices.push(pin);
+  });
+  return { offices, atms };
+}
+
+function pinsFromLegacy(
+  list: unknown,
+  type: 'office' | 'atm',
+): OfficePin[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item, index) =>
+      item && typeof item === 'object'
+        ? normalizeOfficePin(item as Record<string, unknown>, type, index)
+        : null,
+    )
+    .filter((p): p is OfficePin => Boolean(p));
+}
+
+export function buildOfficesPage(content: Record<string, unknown>) {
   const depositsPage = buildDepositsPage(content) as
     | { header?: unknown; footer?: unknown }
     | null;
 
+  const header = depositsPage?.header || DEFAULT_DEPOSITS_HEADER;
+  const footer = depositsPage?.footer || content.footer;
+  const raw =
+    content.officesPage && typeof content.officesPage === 'object'
+      ? (content.officesPage as Record<string, unknown>)
+      : null;
+
+  if (!raw) {
+    return {
+      header,
+      footer,
+      ...DEFAULT_OFFICES_MAP,
+      locations: [
+        ...DEFAULT_OFFICES_MAP.offices.map((o) => ({ ...o, type: 'office' as const })),
+        ...DEFAULT_OFFICES_MAP.atms.map((a) => ({ ...a, type: 'atm' as const })),
+      ],
+    };
+  }
+
+  let offices: OfficePin[] = [];
+  let atms: OfficePin[] = [];
+
+  if (Array.isArray(raw.locations) && raw.locations.length > 0) {
+    ({ offices, atms } = splitLocations(raw.locations));
+  } else {
+    offices = pinsFromLegacy(raw.offices, 'office');
+    atms = pinsFromLegacy(raw.atms, 'atm');
+  }
+
+  if (!offices.length && !atms.length) {
+    offices = DEFAULT_OFFICES_MAP.offices.map((o) => ({
+      ...o,
+      type: 'office' as const,
+    }));
+    atms = DEFAULT_OFFICES_MAP.atms.map((a) => ({
+      ...a,
+      type: 'atm' as const,
+    }));
+  }
+
+  const defaultCity = asI18nCity(
+    raw.defaultCity ?? raw.city,
+    DEFAULT_OFFICES_MAP.defaultCity,
+  );
+
+  const locations = [
+    ...offices.map((o) => ({ ...o, type: 'office' as const })),
+    ...atms.map((a) => ({ ...a, type: 'atm' as const })),
+  ];
+
   return {
-    header: depositsPage?.header || DEFAULT_DEPOSITS_HEADER,
-    footer: depositsPage?.footer || content.footer,
-    ...DEFAULT_OFFICES_MAP,
+    header,
+    footer,
+    officesTitle: raw.officesTitle || DEFAULT_OFFICES_MAP.officesTitle,
+    city: defaultCity,
+    defaultCity,
+    offices,
+    atms,
+    locations,
+    mapEmbedUrl:
+      typeof raw.mapEmbedUrl === 'string' && raw.mapEmbedUrl
+        ? raw.mapEmbedUrl
+        : DEFAULT_OFFICES_MAP.mapEmbedUrl,
   };
 }
 
