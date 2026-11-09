@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsNumber,
   IsObject,
   IsOptional,
@@ -444,6 +445,62 @@ export class DepositOfficeDto {
 
   @LocalizedField()
   hours: LocalizedStringDto;
+
+  @IsOptional()
+  @LocalizedField()
+  city?: LocalizedStringDto;
+
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
+}
+
+/** Shared office/ATM pin for /filialy and product office blocks. */
+export class OfficeLocationDto {
+  @IsString()
+  id: string;
+
+  @IsIn(['office', 'atm'])
+  type: 'office' | 'atm';
+
+  @LocalizedField()
+  name: LocalizedStringDto;
+
+  @LocalizedField()
+  address: LocalizedStringDto;
+
+  @LocalizedField()
+  city: LocalizedStringDto;
+
+  @LocalizedField()
+  hours: LocalizedStringDto;
+
+  @IsNumber()
+  lat: number;
+
+  @IsNumber()
+  lng: number;
+}
+
+export class OfficesPageDto {
+  @LocalizedField()
+  officesTitle: LocalizedStringDto;
+
+  @LocalizedField()
+  defaultCity: LocalizedStringDto;
+
+  @IsOptional()
+  @IsString()
+  mapEmbedUrl?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OfficeLocationDto)
+  locations: OfficeLocationDto[];
 }
 
 export class DepositFaqDto {
@@ -1216,6 +1273,12 @@ export class SiteContentDto {
   @ValidateNested()
   @Type(() => TrastpayDto)
   trastpay: TrastpayDto;
+
+  /** Offices / ATMs map page (/filialy) — free-form-safe nested DTO. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OfficesPageDto)
+  officesPage?: OfficesPageDto;
 
   @ValidateNested()
   @Type(() => FooterDto)

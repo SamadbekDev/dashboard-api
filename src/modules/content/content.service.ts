@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ContentRepository } from './content.repository';
 import { STATIC_HEADER } from './data/mock-content';
 import {
@@ -30,7 +36,21 @@ import { ContentKind } from './schemas/site-content.schema';
 
 @Injectable()
 export class ContentService implements OnModuleInit {
+  private readonly logger = new Logger(ContentService.name);
+
   constructor(private readonly contentRepository: ContentRepository) {}
+
+  private wrapBuild<T>(label: string, run: () => T): T {
+    try {
+      return run();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Failed to build ${label}: ${message}`, err instanceof Error ? err.stack : undefined);
+      throw new InternalServerErrorException(
+        `Failed to build ${label}: ${message}`,
+      );
+    }
+  }
 
   async onModuleInit() {
     await this.ensureSeeded();
@@ -123,7 +143,9 @@ export class ContentService implements OnModuleInit {
     }
     if (kind === 'published') {
       return {
-        content: buildHomePageContent(doc.content),
+        content: this.wrapBuild('homepage', () =>
+          buildHomePageContent(doc.content),
+        ),
         meta: {
           updatedAt: new Date(doc.updatedAt).toISOString(),
           updatedBy: doc.updatedBy,
@@ -135,7 +157,9 @@ export class ContentService implements OnModuleInit {
 
   async getPublishedDepositsPage(): Promise<ContentResponseDto> {
     const doc = await this.getPublishedDoc();
-    const page = buildDepositsPage(doc.content);
+    const page = this.wrapBuild('deposits', () =>
+      buildDepositsPage(doc.content),
+    );
     if (!page) {
       throw new NotFoundException('Deposits page content not found');
     }
@@ -150,7 +174,9 @@ export class ContentService implements OnModuleInit {
 
   async getPublishedDepositById(id: string): Promise<ContentResponseDto> {
     const doc = await this.getPublishedDoc();
-    const detail = buildDepositDetail(doc.content, id);
+    const detail = this.wrapBuild(`deposit:${id}`, () =>
+      buildDepositDetail(doc.content, id),
+    );
     if (!detail) {
       throw new NotFoundException(`Deposit "${id}" not found`);
     }
@@ -228,7 +254,7 @@ export class ContentService implements OnModuleInit {
 
   async getPublishedOfficesPage(): Promise<ContentResponseDto> {
     const doc = await this.getPublishedDoc();
-    const page = buildOfficesPage(doc.content);
+    const page = this.wrapBuild('offices', () => buildOfficesPage(doc.content));
     return {
       content: page,
       meta: {
