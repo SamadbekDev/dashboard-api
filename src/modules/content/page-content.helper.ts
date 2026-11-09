@@ -138,13 +138,42 @@ type DepositProduct = {
 };
 
 function parseRate(product: DepositProduct): number {
-  const match = product.rate.ru.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+  const raw =
+    typeof product.rate === 'string'
+      ? product.rate
+      : product.rate?.ru || product.rate?.uz || product.rate?.en || '';
+  const match = String(raw).replace(',', '.').match(/(\d+(?:\.\d+)?)/);
   return match ? Number(match[1]) : 18;
 }
 
 function parseMonths(product: DepositProduct): number {
-  const match = product.term.ru.match(/(\d+)/);
+  const raw =
+    typeof product.term === 'string'
+      ? product.term
+      : product.term?.ru || product.term?.uz || product.term?.en || '';
+  const match = String(raw).match(/(\d+)/);
   return match ? Number(match[1]) : 12;
+}
+
+function buildDefaultCalculatorTerms(product: DepositProduct) {
+  const rate = parseRate(product);
+  const months = parseMonths(product);
+  const isFx = product.category === 'fx';
+  return (
+    isFx
+      ? [
+          { id: '6', months: 6, rate: Math.max(rate - 1.5, 1) },
+          { id: '12', months: 12, rate: Math.max(rate - 0.5, 1) },
+          { id: '13', months: 13, rate: Math.max(rate - 0.3, 1) },
+          { id: '18', months: 18, rate },
+        ]
+      : [
+          { id: '3', months: 3, rate: Math.max(rate - 5, 14) },
+          { id: '6', months: 6, rate: Math.max(rate - 5, 16) },
+          { id: '13', months: 13, rate: Math.max(rate - 6, 17) },
+          { id: '24', months: 24, rate },
+        ]
+  ).map((term) => (term.months === months ? { ...term, rate } : term));
 }
 
 const DEFAULT_DEPOSIT_CALC_CHANNELS = [
@@ -764,6 +793,12 @@ export function buildDepositDetail(
         label: product.termLabel,
       },
     ];
+    const isFx = product.category === 'fx';
+    const defaultTerms = buildDefaultCalculatorTerms(product);
+    const cmsTerms = Array.isArray(details.calculatorTerms)
+      ? details.calculatorTerms
+      : [];
+
     return {
       ...details,
       product: resolvedProduct,
@@ -780,6 +815,8 @@ export function buildDepositDetail(
         Array.isArray(details.highlights) && details.highlights.length > 0
           ? details.highlights
           : defaultHighlights,
+      benefits: Array.isArray(details.benefits) ? details.benefits : [],
+      steps: Array.isArray(details.steps) ? details.steps : [],
       breadcrumbs: [
         {
           label: t('Вклады и счета', 'Omonatlar va hisoblar', 'Deposits and accounts'),
@@ -789,6 +826,39 @@ export function buildDepositDetail(
       ],
       // CMS editor for suggested cards is off for now — always from catalog siblings
       suggested: siblingSuggested,
+      calculatorRate:
+        typeof details.calculatorRate === 'number' &&
+        Number.isFinite(details.calculatorRate)
+          ? details.calculatorRate
+          : parseRate(product),
+      calculatorTerms: cmsTerms.length > 0 ? cmsTerms : defaultTerms,
+      calculatorMin:
+        typeof details.calculatorMin === 'number' &&
+        Number.isFinite(details.calculatorMin)
+          ? details.calculatorMin
+          : isFx
+            ? 500
+            : 500_000,
+      calculatorMax:
+        typeof details.calculatorMax === 'number' &&
+        Number.isFinite(details.calculatorMax)
+          ? details.calculatorMax
+          : isFx
+            ? 1_000_000
+            : 5_000_000_000,
+      calculatorDefault:
+        typeof details.calculatorDefault === 'number' &&
+        Number.isFinite(details.calculatorDefault)
+          ? details.calculatorDefault
+          : isFx
+            ? 10_000
+            : 100_000_000,
+      calculatorCurrency:
+        details.calculatorCurrency === 'USD' || details.calculatorCurrency === 'UZS'
+          ? details.calculatorCurrency
+          : isFx
+            ? 'USD'
+            : 'UZS',
       calculatorChannels:
         Array.isArray(details.calculatorChannels) &&
         details.calculatorChannels.length > 0
@@ -815,25 +885,35 @@ export function buildDepositDetail(
         Array.isArray(details.documents) && details.documents.length > 0
           ? details.documents
           : DEFAULT_DEPOSIT_DOCUMENTS.items,
+      faq: Array.isArray(details.faq) ? details.faq : [],
+      faqTitle: details.faqTitle || t('Частые вопросы', 'Tez-tez so‘raladigan savollar', 'FAQ'),
+      faqMoreText:
+        details.faqMoreText || t('Показать ещё', 'Yana ko‘rsatish', 'Show more'),
       offers: (content as { offers?: unknown }).offers || {
         title: t('Предложения для вас', 'Siz uchun takliflar', 'Offers for you'),
         slides: [],
       },
       footer: depositsPage.footer,
       officesTitle:
-        details.officesTitle || officesPage.officesTitle,
-      city: details.city || officesPage.city,
+        details.officesTitle || officesPage?.officesTitle || DEFAULT_OFFICES_MAP.officesTitle,
+      city: details.city || officesPage?.city || DEFAULT_OFFICES_MAP.city,
       offices:
         Array.isArray(details.offices) && details.offices.length > 0
           ? details.offices
-          : officesPage.offices,
+          : Array.isArray(officesPage?.offices)
+            ? officesPage.offices
+            : DEFAULT_OFFICES_MAP.offices,
       atms:
         Array.isArray(details.atms) && details.atms.length > 0
           ? details.atms
-          : officesPage.atms,
+          : Array.isArray(officesPage?.atms)
+            ? officesPage.atms
+            : DEFAULT_OFFICES_MAP.atms,
       mapEmbedUrl:
         (typeof details.mapEmbedUrl === 'string' && details.mapEmbedUrl) ||
-        officesPage.mapEmbedUrl,
+        (typeof officesPage?.mapEmbedUrl === 'string'
+          ? officesPage.mapEmbedUrl
+          : DEFAULT_OFFICES_MAP.mapEmbedUrl),
     };
   }
 
@@ -845,21 +925,7 @@ export function buildDepositDetail(
   const maxAmount = isFx ? 1_000_000 : 5_000_000_000;
   const defaultAmount = isFx ? 10_000 : 100_000_000;
 
-  const terms = (
-    isFx
-      ? [
-          { id: '6', months: 6, rate: Math.max(rate - 1.5, 1) },
-          { id: '12', months: 12, rate: Math.max(rate - 0.5, 1) },
-          { id: '13', months: 13, rate: Math.max(rate - 0.3, 1) },
-          { id: '18', months: 18, rate },
-        ]
-      : [
-          { id: '3', months: 3, rate: Math.max(rate - 5, 14) },
-          { id: '6', months: 6, rate: Math.max(rate - 5, 16) },
-          { id: '13', months: 13, rate: Math.max(rate - 6, 17) },
-          { id: '24', months: 24, rate },
-        ]
-  ).map((term) => (term.months === months ? { ...term, rate } : term));
+  const terms = buildDefaultCalculatorTerms(product);
 
   return {
     product,
