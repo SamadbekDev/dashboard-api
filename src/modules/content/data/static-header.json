@@ -1,5 +1,5 @@
 {
-  "logo": "https://placehold.co/600x400/e8eef5/0c3366?text=Logo",
+  "logo": "/logo.svg",
   "logoText": "TRASTBANK",
   "navItems": [
     { "id": "nav-1", "label": "Физическим лицам", "href": "#" },

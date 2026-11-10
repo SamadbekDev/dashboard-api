@@ -17,6 +17,46 @@ export const DEFAULT_DEPOSITS_HEADER = {
 
 export const DEFAULT_CARDS_HEADER = DEFAULT_DEPOSITS_HEADER;
 
+/** Single CMS logo source for every page header. */
+export function resolveSiteHeader(content: Record<string, unknown>) {
+  const raw =
+    content.header && typeof content.header === 'object'
+      ? (content.header as Record<string, unknown>)
+      : {};
+  const logo =
+    typeof raw.logo === 'string' && raw.logo.trim()
+      ? raw.logo.trim()
+      : DEFAULT_DEPOSITS_HEADER.logo;
+  const logoText =
+    typeof raw.logoText === 'string' && raw.logoText.trim()
+      ? raw.logoText.trim()
+      : DEFAULT_DEPOSITS_HEADER.logoText;
+
+  return {
+    ...DEFAULT_DEPOSITS_HEADER,
+    ...raw,
+    logo,
+    logoText,
+  };
+}
+
+function withSiteLogo(
+  content: Record<string, unknown>,
+  header: unknown,
+): Record<string, unknown> {
+  const site = resolveSiteHeader(content);
+  const base =
+    header && typeof header === 'object'
+      ? (header as Record<string, unknown>)
+      : {};
+  return {
+    ...site,
+    ...base,
+    logo: site.logo,
+    logoText: site.logoText,
+  };
+}
+
 const TASHKENT = t('Ташкент', 'Toshkent', 'Tashkent');
 
 export const DEFAULT_OFFICES_MAP = {
@@ -351,10 +391,12 @@ export function buildDepositsPage(content: Record<string, unknown>) {
   if (content.depositsPage && typeof content.depositsPage === 'object') {
     const page = content.depositsPage as {
       products?: DepositProduct[];
+      header?: unknown;
       [key: string]: unknown;
     };
     return {
       ...page,
+      header: withSiteLogo(content, page.header),
       products: Array.isArray(page.products)
         ? page.products.map(resolveProductImage)
         : [],
@@ -375,7 +417,7 @@ export function buildDepositsPage(content: Record<string, unknown>) {
   }
 
   return {
-    header: DEFAULT_DEPOSITS_HEADER,
+    header: withSiteLogo(content, DEFAULT_DEPOSITS_HEADER),
     title: deposits.title,
     tabs: deposits.tabs,
     groups: deposits.groups,
@@ -403,11 +445,13 @@ export function buildCardsPage(content: Record<string, unknown>) {
   if (content.cardsPage && typeof content.cardsPage === 'object') {
     const page = content.cardsPage as {
       products?: CardProduct[];
+      header?: unknown;
       [key: string]: unknown;
     };
     if (Array.isArray(page.products) && page.products.length > 0) {
       return {
         ...page,
+        header: withSiteLogo(content, page.header),
         products: page.products.map(resolveCardImage),
         footer: page.footer || content.footer,
       };
@@ -428,7 +472,7 @@ export function buildCardsPage(content: Record<string, unknown>) {
   }
 
   return {
-    header: DEFAULT_CARDS_HEADER,
+    header: withSiteLogo(content, DEFAULT_CARDS_HEADER),
     title: cards.title,
     tabs: cards.tabs,
     groups: cards.groups,
@@ -483,7 +527,7 @@ export function buildCardDetail(
   const titleRu = title?.ru || '';
 
   return {
-    header: cardsPage.header || DEFAULT_CARDS_HEADER,
+    header: withSiteLogo(content, cardsPage.header || DEFAULT_CARDS_HEADER),
     product,
     breadcrumbs: [
       { label: t('Карты', 'Kartalar', 'Cards'), href: '/karty' },
@@ -862,7 +906,10 @@ export function buildOfficesPage(content: Record<string, unknown>) {
     | { header?: unknown; footer?: unknown }
     | null;
 
-  const header = depositsPage?.header || DEFAULT_DEPOSITS_HEADER;
+  const header = withSiteLogo(
+    content,
+    depositsPage?.header || DEFAULT_DEPOSITS_HEADER,
+  );
   const footer = depositsPage?.footer || content.footer;
   const raw =
     content.officesPage && typeof content.officesPage === 'object'
@@ -998,6 +1045,7 @@ export function buildDepositDetail(
 
     return {
       ...details,
+      header: withSiteLogo(content, undefined),
       product: resolvedProduct,
       heroImage: resolvedImage,
       heroTitle: details.heroTitle || product.title,
@@ -1125,6 +1173,7 @@ export function buildDepositDetail(
   const terms = buildDefaultCalculatorTerms(product);
 
   return {
+    header: withSiteLogo(content, undefined),
     product,
     breadcrumbs: [
       {
@@ -1391,5 +1440,8 @@ export function buildHomePageContent(content: Record<string, unknown>) {
     cards: _cards,
     ...home
   } = content;
-  return home;
+  return {
+    ...home,
+    header: withSiteLogo(content, (home as { header?: unknown }).header),
+  };
 }
