@@ -295,9 +295,18 @@ export class ContentService implements OnModuleInit {
   ): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
 
+    const incoming = body.content as unknown as Record<string, unknown>;
+    const incomingHeader =
+      incoming.header && typeof incoming.header === 'object'
+        ? (incoming.header as Record<string, unknown>)
+        : {};
+    // Keep CMS header (logo etc.) — merge over static defaults for missing fields.
     const content: Record<string, unknown> = {
-      ...(body.content as unknown as Record<string, unknown>),
-      header: STATIC_HEADER,
+      ...incoming,
+      header: {
+        ...STATIC_HEADER,
+        ...incomingHeader,
+      },
     };
 
     await this.contentRepository.upsertByKind('draft', {
