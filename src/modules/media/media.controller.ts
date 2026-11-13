@@ -3,6 +3,7 @@ import {
   Get,
   Param,
   Post,
+  Req,
   Res,
   UploadedFile,
   UseGuards,
@@ -11,9 +12,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
+import {
+  AuthUser,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { actorFromUser } from '../audit/audit-actor.util';
 import { MediaService } from './media.service';
 
 const ALLOWED_MIME = new Set([
@@ -37,7 +43,11 @@ export class MediaController {
       limits: { fileSize: 20 * 1024 * 1024 },
     }),
   )
-  upload(@UploadedFile() file: Express.Multer.File | undefined) {
+  upload(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
     if (!file) {
       throw new BadRequestException('Файл обязателен (поле file)');
     }
@@ -46,7 +56,12 @@ export class MediaController {
         'Разрешены только изображения: jpeg, png, webp, gif, svg',
       );
     }
-    return this.mediaService.upload(file, 'website', true);
+    return this.mediaService.upload(
+      file,
+      'website',
+      true,
+      actorFromUser(user, req),
+    );
   }
 
   /** Serve binary from MongoDB GridFS (legacy path kept for old URLs) */

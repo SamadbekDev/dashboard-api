@@ -10,6 +10,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
 import { UserRole } from '../../common/enums/user-role.enum';
+import {
+  AuditActorInput,
+  AuditService,
+} from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
 import { UserDocument, UserEntity } from './schemas/user.schema';
 
@@ -26,6 +30,7 @@ export class AuthService implements OnModuleInit {
     private readonly userModel: Model<UserEntity>,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly auditService: AuditService,
   ) {}
 
   async onModuleInit() {
@@ -112,12 +117,18 @@ export class AuthService implements OnModuleInit {
     await user.save();
   }
 
-  async login(dto: LoginDto) {
-    const user = await this.userModel
-      .findOne({ email: dto.email.toLowerCase() })
-      .exec();
+  async login(dto: LoginDto, actor?: AuditActorInput | null) {
+    const email = dto.email.toLowerCase();
+    const user = await this.userModel.findOne({ email }).exec();
 
     if (!user) {
+      await this.auditService.log({
+        action: 'auth.login_failed',
+        resource: 'auth',
+        summary: `Неудачный вход: ${email}`,
+        meta: { email, reason: 'unknown_user' },
+        actor: { ...actor, email },
+      });
       throw new UnauthorizedException('Неверный email или пароль');
     }
 
@@ -125,6 +136,18 @@ export class AuthService implements OnModuleInit {
       const minutesLeft = Math.ceil(
         (user.lockedUntil.getTime() - Date.now()) / 60_000,
       );
+      await this.auditService.log({
+        action: 'auth.login_failed',
+        resource: 'auth',
+        summary: `Вход заблокирован: ${user.email}`,
+        meta: { email: user.email, reason: 'locked' },
+        actor: {
+          userId: user._id.toString(),
+          email: user.email,
+          role: user.role,
+          ip: actor?.ip,
+        },
+      });
       throw new ForbiddenException(
         `Учётная запись временно заблокирована из-за неверных попыток входа. Повторите через ${minutesLeft} мин.`,
       );
@@ -133,6 +156,18 @@ export class AuthService implements OnModuleInit {
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) {
       await this.registerFailedAttempt(user);
+      await this.auditService.log({
+        action: 'auth.login_failed',
+        resource: 'auth',
+        summary: `Неудачный вход: ${user.email}`,
+        meta: { email: user.email, reason: 'bad_password' },
+        actor: {
+          userId: user._id.toString(),
+          email: user.email,
+          role: user.role,
+          ip: actor?.ip,
+        },
+      });
       throw new UnauthorizedException('Неверный email или пароль');
     }
 
@@ -153,6 +188,19 @@ export class AuthService implements OnModuleInit {
         ? user.mustChangePassword !== false
         : user.mustChangePassword === true;
 
+    await this.auditService.log({
+      action: 'auth.login_success',
+      resource: 'auth',
+      summary: `Вход: ${user.email}`,
+      meta: { email: user.email },
+      actor: {
+        userId: user._id.toString(),
+        email: user.email,
+        role: user.role,
+        ip: actor?.ip,
+      },
+    });
+
     return {
       accessToken: await this.jwtService.signAsync(payload),
       user: {
@@ -164,7 +212,11 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  async changePassword(userId: string, newPassword: string) {
+  async changePassword(
+    userId: string,
+    newPassword: string,
+    actor?: AuditActorInput | null,
+  ) {
     const user = await this.userModel.findById(userId).exec();
     if (!user) {
       throw new UnauthorizedException('Пользователь не найден');
@@ -173,6 +225,17 @@ export class AuthService implements OnModuleInit {
     user.passwordHash = await bcrypt.hash(newPassword, 10);
     user.mustChangePassword = false;
     await user.save();
+
+    await this.auditService.log({
+      action: 'auth.password_changed',
+      resource: 'auth',
+      summary: `Пароль изменён: ${user.email}`,
+      actor: actor ?? {
+        userId: user._id.toString(),
+        email: user.email,
+        role: user.role,
+      },
+    });
 
     return {
       id: user._id.toString(),

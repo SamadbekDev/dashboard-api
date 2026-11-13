@@ -5,6 +5,10 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import {
+  AuditActorInput,
+  AuditService,
+} from '../audit/audit.service';
 import { ContentRepository } from './content.repository';
 import { STATIC_HEADER } from './data/mock-content';
 import {
@@ -38,7 +42,29 @@ import { ContentKind } from './schemas/site-content.schema';
 export class ContentService implements OnModuleInit {
   private readonly logger = new Logger(ContentService.name);
 
-  constructor(private readonly contentRepository: ContentRepository) {}
+  constructor(
+    private readonly contentRepository: ContentRepository,
+    private readonly auditService: AuditService,
+  ) {}
+
+  private diffChangedSections(
+    before: Record<string, unknown> | null | undefined,
+    after: Record<string, unknown>,
+  ): string[] {
+    const prev = before ?? {};
+    const keys = new Set([...Object.keys(prev), ...Object.keys(after)]);
+    const changed: string[] = [];
+    for (const key of keys) {
+      try {
+        if (JSON.stringify(prev[key]) !== JSON.stringify(after[key])) {
+          changed.push(key);
+        }
+      } catch {
+        changed.push(key);
+      }
+    }
+    return changed.sort();
+  }
 
   private wrapBuild<T>(label: string, run: () => T): T {
     try {
@@ -292,9 +318,11 @@ export class ContentService implements OnModuleInit {
   async saveDraft(
     body: SaveDraftDto,
     updatedBy = 'admin',
+    actor?: AuditActorInput | null,
   ): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
 
+    const previous = await this.contentRepository.findByKind('draft');
     const incoming = body.content as unknown as Record<string, unknown>;
     const incomingHeader =
       incoming.header && typeof incoming.header === 'object'
@@ -309,16 +337,35 @@ export class ContentService implements OnModuleInit {
       },
     };
 
+    const changedSections = this.diffChangedSections(
+      previous?.content as Record<string, unknown> | undefined,
+      content,
+    );
+
     await this.contentRepository.upsertByKind('draft', {
       content,
       updatedAt: new Date(),
       updatedBy,
     });
 
+    await this.auditService.log({
+      action: 'content.draft_saved',
+      resource: 'content',
+      summary:
+        changedSections.length > 0
+          ? `Черновик сохранён: ${changedSections.join(', ')}`
+          : 'Черновик сохранён (без изменений секций)',
+      meta: { changedSections },
+      actor: actor ?? { email: updatedBy },
+    });
+
     return this.getDraftWithStatus();
   }
 
-  async publish(updatedBy = 'super_admin'): Promise<DraftContentResponseDto> {
+  async publish(
+    updatedBy = 'super_admin',
+    actor?: AuditActorInput | null,
+  ): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
     const draft = await this.contentRepository.findByKind('draft');
     if (!draft) {
@@ -337,6 +384,13 @@ export class ContentService implements OnModuleInit {
       throw new NotFoundException('Published not found');
     }
 
+    await this.auditService.log({
+      action: 'content.published',
+      resource: 'content',
+      summary: 'Контент опубликован',
+      actor: actor ?? { email: updatedBy },
+    });
+
     return {
       content: published.content,
       meta: {
@@ -351,7 +405,10 @@ export class ContentService implements OnModuleInit {
     };
   }
 
-  async reject(updatedBy = 'super_admin'): Promise<DraftContentResponseDto> {
+  async reject(
+    updatedBy = 'super_admin',
+    actor?: AuditActorInput | null,
+  ): Promise<DraftContentResponseDto> {
     await this.ensureSeeded();
     const published = await this.contentRepository.findByKind('published');
     if (!published) {
@@ -362,6 +419,13 @@ export class ContentService implements OnModuleInit {
       content: published.content,
       updatedAt: new Date(),
       updatedBy,
+    });
+
+    await this.auditService.log({
+      action: 'content.rejected',
+      resource: 'content',
+      summary: 'Черновик сброшен к опубликованной версии',
+      actor: actor ?? { email: updatedBy },
     });
 
     return this.getDraftWithStatus();
