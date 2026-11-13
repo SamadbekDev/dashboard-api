@@ -5,8 +5,10 @@ import {
   Param,
   Post,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { Request } from 'express';
 import {
   AuthUser,
   CurrentUser,
@@ -15,6 +17,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { actorFromUser } from '../audit/audit-actor.util';
 import { ContentService } from './content.service';
 import { SaveDraftDto } from './dto/save-draft.dto';
 
@@ -31,8 +34,16 @@ export class ContentController {
   @Put('draft')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
-  saveDraft(@Body() body: SaveDraftDto, @CurrentUser() user: AuthUser) {
-    return this.contentService.saveDraft(body, user.email);
+  saveDraft(
+    @Body() body: SaveDraftDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.contentService.saveDraft(
+      body,
+      user.email,
+      actorFromUser(user, req),
+    );
   }
 
   @Get('published')
@@ -83,14 +94,14 @@ export class ContentController {
   @Post('publish')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)
-  publish(@CurrentUser() user: AuthUser) {
-    return this.contentService.publish(user.email);
+  publish(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.contentService.publish(user.email, actorFromUser(user, req));
   }
 
   @Post('reject')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)
-  reject(@CurrentUser() user: AuthUser) {
-    return this.contentService.reject(user.email);
+  reject(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.contentService.reject(user.email, actorFromUser(user, req));
   }
 }

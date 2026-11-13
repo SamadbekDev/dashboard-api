@@ -12,6 +12,10 @@ import crypto from 'crypto';
 import { Connection, Model, Types } from 'mongoose';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { Readable } from 'stream';
+import {
+  AuditActorInput,
+  AuditService,
+} from '../audit/audit.service';
 import { MediaEntity } from './schemas/media.schema';
 
 export interface FileUploadResult {
@@ -50,6 +54,7 @@ export class MediaService implements OnModuleInit {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(MediaEntity.name)
     private readonly mediaModel: Model<MediaEntity>,
+    private readonly auditService: AuditService,
   ) {
     this.fileStorageUrl = this.config.get<string>(
       'FILE_STORAGE_URL',
@@ -119,19 +124,42 @@ export class MediaService implements OnModuleInit {
     file: Express.Multer.File,
     category: string = 'website',
     isPublic: boolean = true,
+    actor?: AuditActorInput | null,
   ): Promise<{ id: string; url: string; mimeType: string; size: number }> {
     // Default: store binary in MongoDB (GridFS). Optional remote only if explicitly preferred.
+    let result: {
+      id: string;
+      url: string;
+      mimeType: string;
+      size: number;
+    };
     if (this.preferRemote && this.apiKeyId && this.apiKeySecret) {
       try {
-        return await this.uploadRemote(file, category, isPublic);
+        result = await this.uploadRemote(file, category, isPublic);
       } catch (error) {
         this.logger.warn(
           `Remote file storage failed; falling back to MongoDB GridFS`,
         );
-        return this.uploadToMongo(file);
+        result = await this.uploadToMongo(file);
       }
+    } else {
+      result = await this.uploadToMongo(file);
     }
-    return this.uploadToMongo(file);
+
+    await this.auditService.log({
+      action: 'media.uploaded',
+      resource: 'media',
+      summary: `Загружен файл: ${file.originalname}`,
+      meta: {
+        filename: file.originalname,
+        mimeType: file.mimetype,
+        size: file.size,
+        mediaId: result.id,
+      },
+      actor,
+    });
+
+    return result;
   }
 
   private async uploadRemote(

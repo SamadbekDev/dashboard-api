@@ -9,6 +9,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
 import { UserRole } from '../../common/enums/user-role.enum';
+import {
+  AuditActorInput,
+  AuditService,
+} from '../audit/audit.service';
 import { UserDocument, UserEntity } from '../auth/schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 
@@ -17,9 +21,10 @@ export class UsersService {
   constructor(
     @InjectModel(UserEntity.name)
     private readonly userModel: Model<UserEntity>,
+    private readonly auditService: AuditService,
   ) {}
 
-  async createAdmin(dto: CreateUserDto) {
+  async createAdmin(dto: CreateUserDto, actor?: AuditActorInput | null) {
     const existing = await this.userModel
       .findOne({ email: dto.email.toLowerCase() })
       .exec();
@@ -34,7 +39,15 @@ export class UsersService {
       mustChangePassword: true,
     });
 
-    return this.toSafeUser(user);
+    const safe = this.toSafeUser(user);
+    await this.auditService.log({
+      action: 'user.created',
+      resource: 'user',
+      summary: `Создан админ: ${safe.email}`,
+      meta: { targetUserId: safe.id, targetEmail: safe.email },
+      actor,
+    });
+    return safe;
   }
 
   async findAll() {
@@ -42,7 +55,11 @@ export class UsersService {
     return users.map((user) => this.toSafeUser(user));
   }
 
-  async deleteById(id: string, currentUserId: string) {
+  async deleteById(
+    id: string,
+    currentUserId: string,
+    actor?: AuditActorInput | null,
+  ) {
     if (id === currentUserId) {
       throw new BadRequestException(
         'Нельзя удалить свою собственную учётную запись',
@@ -63,7 +80,22 @@ export class UsersService {
       }
     }
 
+    const targetEmail = user.email;
+    const targetRole = user.role;
     await this.userModel.deleteOne({ _id: id }).exec();
+
+    await this.auditService.log({
+      action: 'user.deleted',
+      resource: 'user',
+      summary: `Удалён пользователь: ${targetEmail}`,
+      meta: {
+        targetUserId: id,
+        targetEmail,
+        targetRole,
+      },
+      actor,
+    });
+
     return { id };
   }
 
