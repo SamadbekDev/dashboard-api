@@ -86,6 +86,16 @@ export class ContentController {
     return this.contentService.getPublishedTariffsPage();
   }
 
+  @Get('published/transfers')
+  getPublishedTransfers() {
+    return this.contentService.getPublishedTransfersPage();
+  }
+
+  @Get('published/app-banner')
+  getPublishedAppBanner() {
+    return this.contentService.getPublishedAppBanner();
+  }
+
   @Get('published/credits/:id')
   getPublishedCreditById(@Param('id') id: string) {
     return this.contentService.getPublishedCreditById(id);

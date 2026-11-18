@@ -1254,6 +1254,16 @@ export class SiteContentDto {
   @IsObject()
   tariffs?: Record<string, unknown>;
 
+  /** International transfers page (/perevody). */
+  @IsOptional()
+  @IsObject()
+  transfers?: Record<string, unknown>;
+
+  /** Shared mobile app banner across product & transfer pages. */
+  @IsOptional()
+  @IsObject()
+  appBanner?: Record<string, unknown>;
+
   @ValidateNested()
   @Type(() => CurrencyDto)
   currency: CurrencyDto;
