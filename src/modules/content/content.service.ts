@@ -26,6 +26,14 @@ import {
   DEFAULT_TARIFFS,
 } from './data/default-tariffs';
 import {
+  buildTransfersPage,
+  DEFAULT_TRANSFERS,
+} from './data/default-transfers';
+import {
+  buildAppBanner,
+  DEFAULT_APP_BANNER,
+} from './data/default-app-banner';
+import {
   buildDepositDetail,
   buildDepositsPage,
   buildHomePageContent,
@@ -83,6 +91,8 @@ export class ContentService implements OnModuleInit {
     await this.ensureCredits();
     await this.ensureCards();
     await this.ensureTariffs();
+    await this.ensureTransfers();
+    await this.ensureAppBanner();
   }
 
   /** Existing drafts were saved before cards existed. Attach the section once. */
@@ -126,6 +136,40 @@ export class ContentService implements OnModuleInit {
       if (tariffs?.individual) continue;
       await this.contentRepository.upsertByKind(kind, {
         content: { ...doc.content, tariffs: DEFAULT_TARIFFS },
+        updatedAt: doc.updatedAt,
+        updatedBy: doc.updatedBy,
+      });
+    }
+  }
+
+  /** Existing drafts were saved before transfers existed. Attach the section once. */
+  private async ensureTransfers() {
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      const transfers = doc.content.transfers as
+        | { hero?: unknown }
+        | undefined;
+      if (transfers?.hero) continue;
+      await this.contentRepository.upsertByKind(kind, {
+        content: { ...doc.content, transfers: DEFAULT_TRANSFERS },
+        updatedAt: doc.updatedAt,
+        updatedBy: doc.updatedBy,
+      });
+    }
+  }
+
+  /** Existing drafts were saved before shared appBanner existed. Attach once. */
+  private async ensureAppBanner() {
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      const banner = doc.content.appBanner as
+        | { title?: unknown }
+        | undefined;
+      if (banner?.title) continue;
+      await this.contentRepository.upsertByKind(kind, {
+        content: { ...doc.content, appBanner: DEFAULT_APP_BANNER },
         updatedAt: doc.updatedAt,
         updatedBy: doc.updatedBy,
       });
@@ -230,6 +274,28 @@ export class ContentService implements OnModuleInit {
     const doc = await this.getPublishedDoc();
     return {
       content: buildTariffsPage(doc.content),
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedTransfersPage(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    return {
+      content: buildTransfersPage(doc.content),
+      meta: {
+        updatedAt: new Date(doc.updatedAt).toISOString(),
+        updatedBy: doc.updatedBy,
+      },
+    };
+  }
+
+  async getPublishedAppBanner(): Promise<ContentResponseDto> {
+    const doc = await this.getPublishedDoc();
+    return {
+      content: buildAppBanner(doc.content),
       meta: {
         updatedAt: new Date(doc.updatedAt).toISOString(),
         updatedBy: doc.updatedBy,
