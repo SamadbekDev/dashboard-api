@@ -31,7 +31,11 @@ export const MOCK_CONTENT = {
     sideCards: [
       {
         id: 'side-login',
-        title: t('Откройте свой счет', 'Hisobingizni oching', 'Open your account'),
+        title: t(
+          'Откройте свой счет',
+          'Hisobingizni oching',
+          'Open your account',
+        ),
         subtitle: t(
           'Чтобы получать персонализиваные предложения',
           'Shaxsiylashtirilgan takliflar olish uchun',
@@ -57,11 +61,19 @@ export const MOCK_CONTENT = {
     ],
   },
   products: {
-    title: t('Продукты Trastbank', 'Trastbank mahsulotlari', 'Trastbank products'),
+    title: t(
+      'Продукты Trastbank',
+      'Trastbank mahsulotlari',
+      'Trastbank products',
+    ),
     items: [
       {
         id: 'p1',
-        label: t('Вклады и счета', 'Omonatlar va hisoblar', 'Deposits & accounts'),
+        label: t(
+          'Вклады и счета',
+          'Omonatlar va hisoblar',
+          'Deposits & accounts',
+        ),
         icon: ph(120, 120, 'Safe'),
         href: '/vklady',
       },
@@ -252,7 +264,11 @@ export const MOCK_CONTENT = {
         ),
         rate: t('До 16%', '16% gacha', 'Up to 16%'),
         rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
-        amount: t('От 1 000 000 сум', '1 000 000 so‘mdan', 'From 1,000,000 UZS'),
+        amount: t(
+          'От 1 000 000 сум',
+          '1 000 000 so‘mdan',
+          'From 1,000,000 UZS',
+        ),
         amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('18 мес', '18 oy', '18 mo.'),
         termLabel: t('Срок', 'Muddat', 'Term'),
@@ -273,7 +289,11 @@ export const MOCK_CONTENT = {
         ),
         rate: t('До 14%', '14% gacha', 'Up to 14%'),
         rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
-        amount: t('От 1 000 000 сум', '1 000 000 so‘mdan', 'From 1,000,000 UZS'),
+        amount: t(
+          'От 1 000 000 сум',
+          '1 000 000 so‘mdan',
+          'From 1,000,000 UZS',
+        ),
         amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('3 мес', '3 oy', '3 mo.'),
         termLabel: t('Срок', 'Muddat', 'Term'),

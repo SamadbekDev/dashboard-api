@@ -5,10 +5,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import {
-  AuditActorInput,
-  AuditService,
-} from '../audit/audit.service';
+import { AuditActorInput, AuditService } from '../audit/audit.service';
 import { ContentRepository } from './content.repository';
 import { STATIC_HEADER } from './data/mock-content';
 import {
@@ -21,18 +18,12 @@ import {
   buildCreditsCatalog,
   DEFAULT_CREDITS,
 } from './data/default-credits';
-import {
-  buildTariffsPage,
-  DEFAULT_TARIFFS,
-} from './data/default-tariffs';
+import { buildTariffsPage, DEFAULT_TARIFFS } from './data/default-tariffs';
 import {
   buildTransfersPage,
   DEFAULT_TRANSFERS,
 } from './data/default-transfers';
-import {
-  buildAppBanner,
-  DEFAULT_APP_BANNER,
-} from './data/default-app-banner';
+import { buildAppBanner, DEFAULT_APP_BANNER } from './data/default-app-banner';
 import {
   buildDepositDetail,
   buildDepositsPage,
@@ -79,7 +70,10 @@ export class ContentService implements OnModuleInit {
       return run();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`Failed to build ${label}: ${message}`, err instanceof Error ? err.stack : undefined);
+      this.logger.error(
+        `Failed to build ${label}: ${message}`,
+        err instanceof Error ? err.stack : undefined,
+      );
       throw new InternalServerErrorException(
         `Failed to build ${label}: ${message}`,
       );
@@ -88,88 +82,44 @@ export class ContentService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureSeeded();
-    await this.ensureCredits();
-    await this.ensureCards();
-    await this.ensureTariffs();
-    await this.ensureTransfers();
-    await this.ensureAppBanner();
+    await this.ensureSection(
+      'credits',
+      DEFAULT_CREDITS,
+      (v) => Boolean((v as { products?: unknown[] } | undefined)?.products?.length),
+    );
+    await this.ensureSection(
+      'cards',
+      DEFAULT_CARDS,
+      (v) => Boolean((v as { products?: unknown[] } | undefined)?.products?.length),
+    );
+    await this.ensureSection(
+      'tariffs',
+      DEFAULT_TARIFFS,
+      (v) => Boolean((v as { individual?: unknown } | undefined)?.individual),
+    );
+    await this.ensureSection(
+      'transfers',
+      DEFAULT_TRANSFERS,
+      (v) => Boolean((v as { hero?: unknown } | undefined)?.hero),
+    );
+    await this.ensureSection(
+      'appBanner',
+      DEFAULT_APP_BANNER,
+      (v) => Boolean((v as { title?: unknown } | undefined)?.title),
+    );
   }
 
-  /** Existing drafts were saved before cards existed. Attach the section once. */
-  private async ensureCards() {
+  /** Attach newly introduced CMS sections to existing draft/published docs once. */
+  private async ensureSection(
+    key: string,
+    defaultValue: unknown,
+    isPresent: (value: unknown) => boolean,
+  ) {
     for (const kind of ['draft', 'published'] as const) {
       const doc = await this.contentRepository.findByKind(kind);
-      if (!doc) continue;
-      const cards = doc.content.cards as { products?: unknown[] } | undefined;
-      if (cards?.products?.length) continue;
+      if (!doc || isPresent(doc.content[key])) continue;
       await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, cards: DEFAULT_CARDS },
-        updatedAt: doc.updatedAt,
-        updatedBy: doc.updatedBy,
-      });
-    }
-  }
-
-  /** Existing drafts were saved before credits existed. Attach the section once. */
-  private async ensureCredits() {
-    for (const kind of ['draft', 'published'] as const) {
-      const doc = await this.contentRepository.findByKind(kind);
-      if (!doc) continue;
-      const credits = doc.content.credits as { products?: unknown[] } | undefined;
-      if (credits?.products?.length) continue;
-      await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, credits: DEFAULT_CREDITS },
-        updatedAt: doc.updatedAt,
-        updatedBy: doc.updatedBy,
-      });
-    }
-  }
-
-  /** Existing drafts were saved before tariffs existed. Attach the section once. */
-  private async ensureTariffs() {
-    for (const kind of ['draft', 'published'] as const) {
-      const doc = await this.contentRepository.findByKind(kind);
-      if (!doc) continue;
-      const tariffs = doc.content.tariffs as
-        | { individual?: unknown }
-        | undefined;
-      if (tariffs?.individual) continue;
-      await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, tariffs: DEFAULT_TARIFFS },
-        updatedAt: doc.updatedAt,
-        updatedBy: doc.updatedBy,
-      });
-    }
-  }
-
-  /** Existing drafts were saved before transfers existed. Attach the section once. */
-  private async ensureTransfers() {
-    for (const kind of ['draft', 'published'] as const) {
-      const doc = await this.contentRepository.findByKind(kind);
-      if (!doc) continue;
-      const transfers = doc.content.transfers as
-        | { hero?: unknown }
-        | undefined;
-      if (transfers?.hero) continue;
-      await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, transfers: DEFAULT_TRANSFERS },
-        updatedAt: doc.updatedAt,
-        updatedBy: doc.updatedBy,
-      });
-    }
-  }
-
-  /** Existing drafts were saved before shared appBanner existed. Attach once. */
-  private async ensureAppBanner() {
-    for (const kind of ['draft', 'published'] as const) {
-      const doc = await this.contentRepository.findByKind(kind);
-      if (!doc) continue;
-      const banner = doc.content.appBanner as
-        | { title?: unknown }
-        | undefined;
-      if (banner?.title) continue;
-      await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, appBanner: DEFAULT_APP_BANNER },
+        content: { ...doc.content, [key]: defaultValue },
         updatedAt: doc.updatedAt,
         updatedBy: doc.updatedBy,
       });

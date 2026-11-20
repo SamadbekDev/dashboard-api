@@ -10,8 +10,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
 
-  const bodyLimit =
-    config.get<string>('BODY_LIMIT')?.trim() || '25mb';
+  const bodyLimit = config.get<string>('BODY_LIMIT')?.trim() || '25mb';
 
   app.use(json({ limit: bodyLimit }));
   app.use(urlencoded({ extended: true, limit: bodyLimit }));

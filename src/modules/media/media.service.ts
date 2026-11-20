@@ -12,10 +12,7 @@ import crypto from 'crypto';
 import { Connection, Model, Types } from 'mongoose';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { Readable } from 'stream';
-import {
-  AuditActorInput,
-  AuditService,
-} from '../audit/audit.service';
+import { AuditActorInput, AuditService } from '../audit/audit.service';
 import { MediaEntity } from './schemas/media.schema';
 
 export interface FileUploadResult {
@@ -300,8 +297,7 @@ export class MediaService implements OnModuleInit {
   }
 
   private downloadGridFs(id: Types.ObjectId | ObjectId): Promise<Buffer> {
-    const objectId =
-      id instanceof ObjectId ? id : new ObjectId(String(id));
+    const objectId = id instanceof ObjectId ? id : new ObjectId(String(id));
     const bucket = this.ensureBucket();
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];

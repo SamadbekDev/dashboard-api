@@ -1101,7 +1101,10 @@ export class TrastpayDto {
   @Transform(({ value }) =>
     Array.isArray(value)
       ? value.map((item) =>
-          plainToInstance(LocalizedStringDto, toLocalizedString({ value: item })),
+          plainToInstance(
+            LocalizedStringDto,
+            toLocalizedString({ value: item }),
+          ),
         )
       : [],
   )

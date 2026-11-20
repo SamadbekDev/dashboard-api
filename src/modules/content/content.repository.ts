@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { MOCK_CONTENT } from './data/mock-content';
-import {
-  ContentKind,
-  SiteContentEntity,
-} from './schemas/site-content.schema';
+import { ContentKind, SiteContentEntity } from './schemas/site-content.schema';
 
 export type SiteContentLean = {
   kind: ContentKind;
@@ -44,9 +41,10 @@ export class ContentRepository {
   }
 
   async findByKind(kind: ContentKind): Promise<SiteContentLean | null> {
-    return this.contentModel.findOne({ kind }).lean().exec() as Promise<
-      SiteContentLean | null
-    >;
+    return this.contentModel
+      .findOne({ kind })
+      .lean()
+      .exec() as Promise<SiteContentLean | null>;
   }
 
   async upsertByKind(

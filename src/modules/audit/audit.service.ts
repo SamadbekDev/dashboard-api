@@ -3,10 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { ListAuditQueryDto } from './dto/list-audit-query.dto';
-import {
-  AuditLogEntity,
-  AuditResource,
-} from './schemas/audit-log.schema';
+import { AuditLogEntity, AuditResource } from './schemas/audit-log.schema';
 
 export type AuditActorInput = {
   userId?: string | null;

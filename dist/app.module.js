@@ -12,6 +12,7 @@ const config_1 = require("@nestjs/config");
 const core_1 = require("@nestjs/core");
 const mongoose_1 = require("@nestjs/mongoose");
 const throttler_1 = require("@nestjs/throttler");
+const audit_module_1 = require("./modules/audit/audit.module");
 const auth_module_1 = require("./modules/auth/auth.module");
 const content_module_1 = require("./modules/content/content.module");
 const health_module_1 = require("./modules/health/health.module");
@@ -45,6 +46,7 @@ exports.AppModule = AppModule = __decorate([
             content_module_1.ContentModule,
             media_module_1.MediaModule,
             health_module_1.HealthModule,
+            audit_module_1.AuditModule,
         ],
         providers: [{ provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard }],
     })

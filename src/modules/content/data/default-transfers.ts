@@ -89,7 +89,11 @@ export const DEFAULT_TRANSFERS = {
       },
       {
         id: 'benefit-anon',
-        title: t('Анонимные переводы', 'Qulay o‘tkazmalar', 'Convenient transfers'),
+        title: t(
+          'Анонимные переводы',
+          'Qulay o‘tkazmalar',
+          'Convenient transfers',
+        ),
         text: t(
           'Получатель сам выбирает пункт выплаты',
           'Oluvchi to‘lov shoxobchasini o‘zi tanlaydi',
@@ -184,23 +188,27 @@ export const DEFAULT_TRANSFERS = {
       {
         id: 'step-2',
         number: '2',
-        title: t(
-          'Приходите в отделение',
-          'Filialga keling',
-          'Visit a branch',
-        ),
+        title: t('Приходите в отделение', 'Filialga keling', 'Visit a branch'),
         text: t(
           'С паспортом и данными получателя',
           'Pasport va oluvchi ma’lumotlari bilan',
           'With your passport and recipient details',
         ),
-        link: t('Пункты переводов', 'O‘tkazma shoxobchalari', 'Transfer points'),
+        link: t(
+          'Пункты переводов',
+          'O‘tkazma shoxobchalari',
+          'Transfer points',
+        ),
         href: '/filialy',
       },
       {
         id: 'step-3',
         number: '3',
-        title: t('Оплатите перевод', 'O‘tkazmani to‘lang', 'Pay for the transfer'),
+        title: t(
+          'Оплатите перевод',
+          'O‘tkazmani to‘lang',
+          'Pay for the transfer',
+        ),
         text: t(
           'Сумма перевода и комиссия — за счёт отправителя',
           'O‘tkazma summasi va komissiya jo‘natuvchi hisobidan',
@@ -228,7 +236,11 @@ export const DEFAULT_TRANSFERS = {
     ],
   },
   systemsBgImage: DEFAULT_TRANSFERS_SYSTEMS_BG_IMAGE,
-  systemsTitle: t('Системы переводов', 'O‘tkazma tizimlari', 'Transfer systems'),
+  systemsTitle: t(
+    'Системы переводов',
+    'O‘tkazma tizimlari',
+    'Transfer systems',
+  ),
   systemsSubtitle: t(
     'Выберите систему по стране получателя, скорости и комиссии',
     'Oluvchi mamlakati, tezlik va komissiya bo‘yicha tizimni tanlang',
@@ -308,11 +320,7 @@ export const DEFAULT_TRANSFERS = {
       tag: t('СНГ', 'MDH', 'CIS'),
       tagTone: 'blue',
       filter: ['all', 'cis'],
-      speed: t(
-        'Уточняйте в банке',
-        'Bankdan aniqlang',
-        'Check with the bank',
-      ),
+      speed: t('Уточняйте в банке', 'Bankdan aniqlang', 'Check with the bank'),
       currency: t(
         'Из всех офисов банка',
         'Bankning barcha ofislaridan',
@@ -481,11 +489,7 @@ export const DEFAULT_TRANSFERS = {
       'Komissiya summa va oluvchi mamlakatiga bog‘liq bo‘lib, jo‘natuvchi tomonidan to‘lanadi. Dolzarb tariflarni bankda aniqlashtiring.',
       'The fee depends on the amount and recipient country and is paid by the sender. Check current tariffs at the bank.',
     ),
-    cardTitle: t(
-      'Комиссия за отправку',
-      'Yuborish komissiyasi',
-      'Sending fee',
-    ),
+    cardTitle: t('Комиссия за отправку', 'Yuborish komissiyasi', 'Sending fee'),
     cardSubtitle: t(
       'В процентах от суммы перевода · зависит от суммы',
       'O‘tkazma summasidan foizda · summaga bog‘liq',

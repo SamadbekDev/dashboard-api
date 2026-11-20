@@ -2,10 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
-import {
-  AuditLogEntity,
-  AuditLogSchema,
-} from './schemas/audit-log.schema';
+import { AuditLogEntity, AuditLogSchema } from './schemas/audit-log.schema';
 
 @Module({
   imports: [
