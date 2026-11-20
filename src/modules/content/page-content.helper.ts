@@ -203,7 +203,9 @@ function parseRate(product: DepositProduct): number {
     typeof product.rate === 'string'
       ? product.rate
       : product.rate?.ru || product.rate?.uz || product.rate?.en || '';
-  const match = String(raw).replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+  const match = String(raw)
+    .replace(',', '.')
+    .match(/(\d+(?:\.\d+)?)/);
   return match ? Number(match[1]) : 18;
 }
 
@@ -310,7 +312,11 @@ const DEFAULT_DEPOSIT_INFO = {
         'Required documents',
       ),
       items: [
-        t('Паспорт или ID-карта', 'Pasport yoki ID-karta', 'Passport or ID card'),
+        t(
+          'Паспорт или ID-карта',
+          'Pasport yoki ID-karta',
+          'Passport or ID card',
+        ),
       ],
     },
     {
@@ -491,10 +497,7 @@ function categoryBreadcrumb(category: string) {
   return t('Дебетовые карты', 'Debet kartalar', 'Debit cards');
 }
 
-export function buildCardDetail(
-  content: Record<string, unknown>,
-  id: string,
-) {
+export function buildCardDetail(content: Record<string, unknown>, id: string) {
   const cardsPage = buildCardsPage(content) as {
     header?: unknown;
     products: CardProduct[];
@@ -840,7 +843,7 @@ function coordsForPin(
   const known = DEFAULT_PIN_COORDS.get(id);
   if (known) return known;
   // Scatter unknown pins around Tashkent so every location still has a marker.
-  const angle = ((index * 137.5) * Math.PI) / 180;
+  const angle = (index * 137.5 * Math.PI) / 180;
   const radius = 0.025 + (index % 5) * 0.008;
   return {
     lat: 41.3111 + Math.cos(angle) * radius,
@@ -887,10 +890,7 @@ function splitLocations(locations: unknown[]): {
   return { offices, atms };
 }
 
-function pinsFromLegacy(
-  list: unknown,
-  type: 'office' | 'atm',
-): OfficePin[] {
+function pinsFromLegacy(list: unknown, type: 'office' | 'atm'): OfficePin[] {
   if (!Array.isArray(list)) return [];
   return list
     .map((item, index) =>
@@ -902,9 +902,10 @@ function pinsFromLegacy(
 }
 
 export function buildOfficesPage(content: Record<string, unknown>) {
-  const depositsPage = buildDepositsPage(content) as
-    | { header?: unknown; footer?: unknown }
-    | null;
+  const depositsPage = buildDepositsPage(content) as {
+    header?: unknown;
+    footer?: unknown;
+  } | null;
 
   const header = withSiteLogo(
     content,
@@ -922,8 +923,14 @@ export function buildOfficesPage(content: Record<string, unknown>) {
       footer,
       ...DEFAULT_OFFICES_MAP,
       locations: [
-        ...DEFAULT_OFFICES_MAP.offices.map((o) => ({ ...o, type: 'office' as const })),
-        ...DEFAULT_OFFICES_MAP.atms.map((a) => ({ ...a, type: 'atm' as const })),
+        ...DEFAULT_OFFICES_MAP.offices.map((o) => ({
+          ...o,
+          type: 'office' as const,
+        })),
+        ...DEFAULT_OFFICES_MAP.atms.map((a) => ({
+          ...a,
+          type: 'atm' as const,
+        })),
       ],
     };
   }
@@ -979,12 +986,10 @@ export function buildDepositDetail(
   content: Record<string, unknown>,
   id: string,
 ) {
-  const depositsPage = buildDepositsPage(content) as
-    | {
-        products: DepositProduct[];
-        footer: unknown;
-      }
-    | null;
+  const depositsPage = buildDepositsPage(content) as {
+    products: DepositProduct[];
+    footer: unknown;
+  } | null;
 
   if (!depositsPage?.products?.length) return null;
 
@@ -1050,12 +1055,15 @@ export function buildDepositDetail(
       heroImage: resolvedImage,
       heroTitle: details.heroTitle || product.title,
       heroSubtitle: details.heroSubtitle || product.description,
-      heroBullets: Array.isArray(details.heroBullets) ? details.heroBullets : [],
+      heroBullets: Array.isArray(details.heroBullets)
+        ? details.heroBullets
+        : [],
       heroPrimaryCta: details.heroPrimaryCta || product.primaryCta,
       heroSecondaryCta: details.heroSecondaryCta || product.secondaryCta,
       heroPrimaryHref:
         details.heroPrimaryHref || product.primaryHref || '#calculator',
-      heroSecondaryHref: details.heroSecondaryHref || product.secondaryHref || '#',
+      heroSecondaryHref:
+        details.heroSecondaryHref || product.secondaryHref || '#',
       highlights:
         Array.isArray(details.highlights) && details.highlights.length > 0
           ? details.highlights
@@ -1064,7 +1072,11 @@ export function buildDepositDetail(
       steps: Array.isArray(details.steps) ? details.steps : [],
       breadcrumbs: [
         {
-          label: t('Вклады и счета', 'Omonatlar va hisoblar', 'Deposits and accounts'),
+          label: t(
+            'Вклады и счета',
+            'Omonatlar va hisoblar',
+            'Deposits and accounts',
+          ),
           href: '/vklady',
         },
         { label: product.title },
@@ -1099,7 +1111,8 @@ export function buildDepositDetail(
             ? 10_000
             : 100_000_000,
       calculatorCurrency:
-        details.calculatorCurrency === 'USD' || details.calculatorCurrency === 'UZS'
+        details.calculatorCurrency === 'USD' ||
+        details.calculatorCurrency === 'UZS'
           ? details.calculatorCurrency
           : isFx
             ? 'USD'
@@ -1110,7 +1123,8 @@ export function buildDepositDetail(
           ? details.calculatorChannels
           : DEFAULT_DEPOSIT_CALC_CHANNELS,
       calculatorImage:
-        (typeof details.calculatorImage === 'string' && details.calculatorImage) ||
+        (typeof details.calculatorImage === 'string' &&
+          details.calculatorImage) ||
         resolvedImage,
       infoTitle: details.infoTitle || DEFAULT_DEPOSIT_INFO.infoTitle,
       infoImage:
@@ -1131,16 +1145,25 @@ export function buildDepositDetail(
           ? details.documents
           : DEFAULT_DEPOSIT_DOCUMENTS.items,
       faq: Array.isArray(details.faq) ? details.faq : [],
-      faqTitle: details.faqTitle || t('Частые вопросы', 'Tez-tez so‘raladigan savollar', 'FAQ'),
+      faqTitle:
+        details.faqTitle ||
+        t('Частые вопросы', 'Tez-tez so‘raladigan savollar', 'FAQ'),
       faqMoreText:
-        details.faqMoreText || t('Показать ещё', 'Yana ko‘rsatish', 'Show more'),
+        details.faqMoreText ||
+        t('Показать ещё', 'Yana ko‘rsatish', 'Show more'),
       offers: (content as { offers?: unknown }).offers || {
-        title: t('Предложения для вас', 'Siz uchun takliflar', 'Offers for you'),
+        title: t(
+          'Предложения для вас',
+          'Siz uchun takliflar',
+          'Offers for you',
+        ),
         slides: [],
       },
       footer: depositsPage.footer,
       officesTitle:
-        details.officesTitle || officesPage?.officesTitle || DEFAULT_OFFICES_MAP.officesTitle,
+        details.officesTitle ||
+        officesPage?.officesTitle ||
+        DEFAULT_OFFICES_MAP.officesTitle,
       city: details.city || officesPage?.city || DEFAULT_OFFICES_MAP.city,
       offices:
         Array.isArray(details.offices) && details.offices.length > 0
@@ -1177,7 +1200,11 @@ export function buildDepositDetail(
     product,
     breadcrumbs: [
       {
-        label: t('Вклады и счета', 'Omonatlar va hisoblar', 'Deposits and accounts'),
+        label: t(
+          'Вклады и счета',
+          'Omonatlar va hisoblar',
+          'Deposits and accounts',
+        ),
         href: '/vklady',
       },
       {
@@ -1261,7 +1288,11 @@ export function buildDepositDetail(
       {
         id: 'flex',
         variant: 'blue',
-        title: t('На выгодных условиях', 'Foydali shartlarda', 'On favorable terms'),
+        title: t(
+          'На выгодных условиях',
+          'Foydali shartlarda',
+          'On favorable terms',
+        ),
         description: t(
           'Управляйте деньгами по-своему: снимайте или пополняйте — когда захотите',
           'Pulni o‘zingiz boshqaring: istalgan paytda yechib oling yoki to‘ldiring',
@@ -1294,7 +1325,11 @@ export function buildDepositDetail(
         id: 'protected',
         variant: 'white',
         title: t('Деньги под защитой', 'Pul himoyalangan', 'Money protected'),
-        extra: t('Государство гарантирует', 'Davlat kafolatlaydi', 'State guarantee'),
+        extra: t(
+          'Государство гарантирует',
+          'Davlat kafolatlaydi',
+          'State guarantee',
+        ),
         extraHref: '#',
         description: t(
           'возврат до 200 млн сумов',
@@ -1318,7 +1353,11 @@ export function buildDepositDetail(
         ),
       },
     ],
-    stepsTitle: t('Открыть вклад легко', 'Omonat ochish oson', 'Opening a deposit is easy'),
+    stepsTitle: t(
+      'Открыть вклад легко',
+      'Omonat ochish oson',
+      'Opening a deposit is easy',
+    ),
     steps: [
       {
         id: 's1',
