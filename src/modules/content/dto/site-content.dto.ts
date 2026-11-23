@@ -192,6 +192,11 @@ export class HeroDto {
   @IsString()
   image?: string;
 
+  /** Looping background video of the main banner (shown instead of `image`) */
+  @IsOptional()
+  @IsString()
+  video?: string;
+
   @IsOptional()
   @IsString()
   backgroundColor?: string;
@@ -975,6 +980,11 @@ export class NewsItemDto {
   @IsOptional()
   @IsString()
   href?: string;
+
+  /** Card picture on the site's «Новости банка» strip */
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
 
 export class NewsPromoDto {
@@ -1167,6 +1177,10 @@ export class FooterSocialDto {
 
   @IsString()
   href: string;
+
+  @IsOptional()
+  @IsString()
+  icon?: string;
 }
 
 export class FooterQrDto {

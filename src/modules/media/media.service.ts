@@ -113,6 +113,8 @@ export class MediaService implements OnModuleInit {
       'image/webp': '.webp',
       'image/gif': '.gif',
       'image/svg+xml': '.svg',
+      'video/mp4': '.mp4',
+      'video/webm': '.webm',
     };
     return map[file.mimetype] || '';
   }
