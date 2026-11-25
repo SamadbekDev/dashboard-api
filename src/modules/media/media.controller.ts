@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Controller,
   Get,
+  Logger,
   Param,
   Post,
   Req,
@@ -8,74 +10,34 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
-  BadRequestException,
-  NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
+import { pipeline } from 'stream';
 import {
   AuthUser,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { actorFromUser } from '../audit/audit-actor.util';
-import { MediaService } from './media.service';
+import { parseRange } from './http-range';
+import { MediaService, StoredFile } from './media.service';
 
-const ALLOWED_MIME = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'image/svg+xml',
-  // short looping banner videos (e.g. the home hero)
-  'video/mp4',
-  'video/webm',
-]);
-
-/**
- * Sends a stored file, honouring HTTP Range requests: Safari/iOS only play a <video>
- * when the server answers byte ranges with 206 Partial Content.
- */
-function sendBuffer(
-  req: Request,
-  res: Response,
-  buffer: Buffer,
-  mimeType: string,
-) {
-  res.setHeader('Content-Type', mimeType);
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  res.setHeader('Accept-Ranges', 'bytes');
-  const size = buffer.length;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-  if (!match || (!match[1] && !match[2])) {
-    res.send(buffer);
-    return;
-  }
-  let start: number;
-  let end: number;
-  if (match[1]) {
-    start = Number(match[1]);
-    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  } else {
-    // suffix range: the last N bytes
-    start = Math.max(size - Number(match[2]), 0);
-    end = size - 1;
-  }
-  if (start >= size || start > end) {
-    res.status(416).setHeader('Content-Range', `bytes */${size}`);
-    res.end();
-    return;
-  }
-  res.status(206);
-  res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
-  res.setHeader('Content-Length', String(end - start + 1));
-  res.end(buffer.subarray(start, end + 1));
+/** Does `If-None-Match` contain this (strong) entity tag? */
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header
+    .split(',')
+    .map((tag) => tag.trim().replace(/^W\//, ''))
+    .some((tag) => tag === '*' || tag === etag);
 }
 
 @Controller('api/media')
 export class MediaController {
+  private readonly logger = new Logger(MediaController.name);
+
   constructor(private readonly mediaService: MediaService) {}
 
   @Post('upload')
@@ -84,7 +46,7 @@ export class MediaController {
     FileInterceptor('file', {
       storage: memoryStorage(),
       // Hero / 3D renders often exceed 5MB; keep under typical reverse-proxy caps
-      limits: { fileSize: 20 * 1024 * 1024 },
+      limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 5 },
     }),
   )
   upload(
@@ -95,11 +57,7 @@ export class MediaController {
     if (!file) {
       throw new BadRequestException('Файл обязателен (поле file)');
     }
-    if (!ALLOWED_MIME.has(file.mimetype)) {
-      throw new BadRequestException(
-        'Разрешены только изображения (jpeg, png, webp, gif, svg) и видео (mp4, webm)',
-      );
-    }
+    // The type is verified from the file's bytes inside the service.
     return this.mediaService.upload(
       file,
       'website',
@@ -118,8 +76,8 @@ export class MediaController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const file = await this.mediaService.readFromMongo(filename);
-    sendBuffer(req, res, file.buffer, file.mimeType);
+    const file = await this.mediaService.getByFilename(filename);
+    this.sendFile(req, res, file);
   }
 
   @SkipThrottle()
@@ -129,19 +87,76 @@ export class MediaController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    try {
-      const result = await this.mediaService.getById(id);
-      if (result.kind === 'buffer') {
-        sendBuffer(req, res, result.buffer, result.mimeType);
-        return;
-      }
+    const result = await this.mediaService.getById(id);
+    if (result.kind === 'redirect') {
       res.redirect(result.url);
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        res.status(404).send('Media not found');
-      } else {
-        res.status(500).send('Error retrieving file');
-      }
+      return;
     }
+    this.sendFile(req, res, result.file);
+  }
+
+  /**
+   * Streams a stored file, honouring HTTP Range requests: Safari/iOS only play a
+   * <video> when the server answers byte ranges with 206 Partial Content.
+   * Files are immutable (random id per upload), hence the strong ETag + 1y cache.
+   */
+  private sendFile(req: Request, res: Response, file: StoredFile) {
+    const etag = `"${file.filename}"`;
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${file.filename}"`);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('ETag', etag);
+    res.setHeader('Accept-Ranges', 'bytes');
+    // Uploads are verified, but if a bad file ever got in (e.g. an old SVG),
+    // this keeps it inert when opened directly instead of embedded in <img>.
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    if (etagMatches(req.headers['if-none-match'], etag)) {
+      res.status(304).end();
+      return;
+    }
+
+    const range = parseRange(req.headers.range, file.size);
+    if (range === 'unsatisfiable') {
+      res.status(416).setHeader('Content-Range', `bytes */${file.size}`);
+      res.end();
+      return;
+    }
+
+    if (range) {
+      res.status(206);
+      res.setHeader(
+        'Content-Range',
+        `bytes ${range.start}-${range.end}/${file.size}`,
+      );
+      res.setHeader('Content-Length', String(range.end - range.start + 1));
+    } else {
+      res.setHeader('Content-Length', String(file.size));
+    }
+
+    if (req.method === 'HEAD' || file.size === 0) {
+      res.end();
+      return;
+    }
+
+    pipeline(
+      this.mediaService.openStream(file, range ?? undefined),
+      res,
+      (error) => {
+        // Client disconnects (seeking in a video) are normal; anything else is not.
+        if (
+          error &&
+          (error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE'
+        ) {
+          this.logger.warn(
+            `Streaming ${file.filename} failed: ${error.message}`,
+          );
+        }
+      },
+    );
   }
 }

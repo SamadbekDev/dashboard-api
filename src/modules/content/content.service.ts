@@ -5,9 +5,11 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditActorInput, AuditService } from '../audit/audit.service';
-import { ContentRepository } from './content.repository';
-import { STATIC_HEADER } from './data/mock-content';
+import { assertSafeContent } from './content-safety';
+import { ContentRepository, SiteContentLean } from './content.repository';
+import { buildAppBanner, DEFAULT_APP_BANNER } from './data/default-app-banner';
 import {
   buildCardDetail,
   buildCardsPage,
@@ -23,28 +25,117 @@ import {
   buildTransfersPage,
   DEFAULT_TRANSFERS,
 } from './data/default-transfers';
-import { buildAppBanner, DEFAULT_APP_BANNER } from './data/default-app-banner';
+import { STATIC_HEADER } from './data/mock-content';
+import {
+  ContentMetaDto,
+  ContentResponseDto,
+  DraftContentResponseDto,
+} from './dto/content-response.dto';
+import { SaveDraftDto } from './dto/save-draft.dto';
 import {
   buildDepositDetail,
   buildDepositsPage,
   buildHomePageContent,
   buildOfficesPage,
 } from './page-content.helper';
-import {
-  ContentResponseDto,
-  DraftContentResponseDto,
-} from './dto/content-response.dto';
-import { SaveDraftDto } from './dto/save-draft.dto';
 import { ContentKind } from './schemas/site-content.schema';
+
+type Section = {
+  key: string;
+  defaultValue: unknown;
+  /** True when the stored value is already usable and must not be replaced. */
+  isPresent: (value: unknown) => boolean;
+};
+
+const hasProducts = (value: unknown) =>
+  Boolean((value as { products?: unknown[] } | undefined)?.products?.length);
+
+/** Sections added after the first release; attached to older documents once. */
+const SECTIONS: Section[] = [
+  { key: 'credits', defaultValue: DEFAULT_CREDITS, isPresent: hasProducts },
+  { key: 'cards', defaultValue: DEFAULT_CARDS, isPresent: hasProducts },
+  {
+    key: 'tariffs',
+    defaultValue: DEFAULT_TARIFFS,
+    isPresent: (v) => Boolean((v as { individual?: unknown })?.individual),
+  },
+  {
+    key: 'transfers',
+    defaultValue: DEFAULT_TRANSFERS,
+    isPresent: (v) => Boolean((v as { hero?: unknown })?.hero),
+  },
+  {
+    key: 'appBanner',
+    defaultValue: DEFAULT_APP_BANNER,
+    isPresent: (v) => Boolean((v as { title?: unknown })?.title),
+  },
+];
+
+/**
+ * The published document plus the pages already built from it. Building a page
+ * is CPU work and the landing renders with `no-store`, so without this every
+ * page view would hit MongoDB and rebuild the same JSON.
+ */
+type PublishedCache = {
+  doc: SiteContentLean;
+  expiresAt: number;
+  pages: Map<string, ContentResponseDto>;
+};
 
 @Injectable()
 export class ContentService implements OnModuleInit {
   private readonly logger = new Logger(ContentService.name);
+  private readonly cacheTtlMs: number;
+  private publishedCache: PublishedCache | null = null;
 
   constructor(
     private readonly contentRepository: ContentRepository,
     private readonly auditService: AuditService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.cacheTtlMs = Number(
+      config.get<string>('PUBLISHED_CACHE_TTL_MS') ?? 30_000,
+    );
+  }
+
+  async onModuleInit() {
+    await this.contentRepository.seed();
+    for (const kind of ['draft', 'published'] as const) {
+      const doc = await this.contentRepository.findByKind(kind);
+      if (!doc) continue;
+      for (const section of SECTIONS) {
+        if (!section.isPresent(doc.content[section.key])) {
+          await this.contentRepository.setSection(
+            kind,
+            section.key,
+            section.defaultValue,
+          );
+        }
+      }
+    }
+
+    // Old saves stored a stray `header.default` (a copy of the whole header,
+    // produced by `import * as` on the JSON file). It makes a draft that was
+    // just read fail validation when it is sent back, so drop it.
+    const cleaned = await this.contentRepository.unsetPath(
+      'content.header.default',
+    );
+    if (cleaned > 0) {
+      this.logger.log(
+        `Removed stray header.default from ${cleaned} document(s)`,
+      );
+    }
+    this.invalidatePublishedCache();
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  private toMeta(doc: Pick<SiteContentLean, 'updatedAt' | 'updatedBy'>) {
+    return {
+      updatedAt: new Date(doc.updatedAt).toISOString(),
+      updatedBy: doc.updatedBy,
+    } satisfies ContentMetaDto;
+  }
 
   private diffChangedSections(
     before: Record<string, unknown> | null | undefined,
@@ -65,268 +156,191 @@ export class ContentService implements OnModuleInit {
     return changed.sort();
   }
 
-  private wrapBuild<T>(label: string, run: () => T): T {
-    try {
-      return run();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(
-        `Failed to build ${label}: ${message}`,
-        err instanceof Error ? err.stack : undefined,
-      );
-      throw new InternalServerErrorException(
-        `Failed to build ${label}: ${message}`,
-      );
-    }
-  }
-
-  async onModuleInit() {
-    await this.ensureSeeded();
-    await this.ensureSection(
-      'credits',
-      DEFAULT_CREDITS,
-      (v) => Boolean((v as { products?: unknown[] } | undefined)?.products?.length),
-    );
-    await this.ensureSection(
-      'cards',
-      DEFAULT_CARDS,
-      (v) => Boolean((v as { products?: unknown[] } | undefined)?.products?.length),
-    );
-    await this.ensureSection(
-      'tariffs',
-      DEFAULT_TARIFFS,
-      (v) => Boolean((v as { individual?: unknown } | undefined)?.individual),
-    );
-    await this.ensureSection(
-      'transfers',
-      DEFAULT_TRANSFERS,
-      (v) => Boolean((v as { hero?: unknown } | undefined)?.hero),
-    );
-    await this.ensureSection(
-      'appBanner',
-      DEFAULT_APP_BANNER,
-      (v) => Boolean((v as { title?: unknown } | undefined)?.title),
-    );
-  }
-
-  /** Attach newly introduced CMS sections to existing draft/published docs once. */
-  private async ensureSection(
-    key: string,
-    defaultValue: unknown,
-    isPresent: (value: unknown) => boolean,
-  ) {
-    for (const kind of ['draft', 'published'] as const) {
-      const doc = await this.contentRepository.findByKind(kind);
-      if (!doc || isPresent(doc.content[key])) continue;
-      await this.contentRepository.upsertByKind(kind, {
-        content: { ...doc.content, [key]: defaultValue },
-        updatedAt: doc.updatedAt,
-        updatedBy: doc.updatedBy,
-      });
-    }
-  }
-
-  private async ensureSeeded() {
-    const count = await this.contentRepository.count();
-    if (count > 0) return;
-    await this.contentRepository.seed();
-  }
-
-  private toResponse(doc: {
-    content: Record<string, unknown>;
-    updatedAt: Date | string;
-    updatedBy: string;
-  }): ContentResponseDto {
-    return {
-      content: doc.content,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
-  }
-
-  private async getPublishedDoc() {
-    await this.ensureSeeded();
-    const doc = await this.contentRepository.findByKind('published');
+  /** Loads a document, creating the defaults if the collection is empty. */
+  private async requireDoc(kind: ContentKind): Promise<SiteContentLean> {
+    let doc = await this.contentRepository.findByKind(kind);
     if (!doc) {
-      throw new NotFoundException('Content kind "published" not found');
+      await this.contentRepository.seed();
+      doc = await this.contentRepository.findByKind(kind);
+    }
+    if (!doc) {
+      throw new NotFoundException(`Content kind "${kind}" not found`);
     }
     return doc;
   }
 
-  async getByKind(kind: ContentKind): Promise<ContentResponseDto> {
-    await this.ensureSeeded();
-    const doc = await this.contentRepository.findByKind(kind);
-    if (!doc) {
-      throw new NotFoundException(`Content kind "${kind}" not found`);
-    }
-    if (kind === 'published') {
-      return {
-        content: this.wrapBuild('homepage', () =>
-          buildHomePageContent(doc.content),
-        ),
-        meta: {
-          updatedAt: new Date(doc.updatedAt).toISOString(),
-          updatedBy: doc.updatedBy,
-        },
-      };
-    }
-    return this.toResponse(doc);
+  private invalidatePublishedCache() {
+    this.publishedCache = null;
   }
 
-  async getPublishedDepositsPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    const page = this.wrapBuild('deposits', () =>
-      buildDepositsPage(doc.content),
-    );
+  private async getPublishedCache(): Promise<PublishedCache> {
+    const cached = this.publishedCache;
+    if (cached && cached.expiresAt > Date.now()) return cached;
+
+    const doc = await this.requireDoc('published');
+    const entry: PublishedCache = {
+      doc,
+      expiresAt: Date.now() + this.cacheTtlMs,
+      pages: new Map(),
+    };
+    if (this.cacheTtlMs > 0) this.publishedCache = entry;
+    return entry;
+  }
+
+  /**
+   * Builds (or serves from cache) one public page from the published document.
+   * A builder returning null/undefined means "no such page/item" → 404.
+   * Builder failures are logged in full but only a generic message is returned,
+   * so internal details never reach the public.
+   */
+  private async publishedPage(
+    cacheKey: string,
+    build: (content: Record<string, unknown>) => object | null | undefined,
+    notFoundMessage: string,
+  ): Promise<ContentResponseDto> {
+    const { doc, pages } = await this.getPublishedCache();
+
+    const cached = pages.get(cacheKey);
+    if (cached) return cached;
+
+    let page: object | null | undefined;
+    try {
+      page = build(doc.content);
+    } catch (err) {
+      this.logger.error(
+        `Failed to build ${cacheKey}: ${err instanceof Error ? err.message : String(err)}`,
+        err instanceof Error ? err.stack : undefined,
+      );
+      throw new InternalServerErrorException(`Failed to build ${cacheKey}`);
+    }
     if (!page) {
-      throw new NotFoundException('Deposits page content not found');
+      throw new NotFoundException(notFoundMessage);
     }
-    return {
-      content: page,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
+
+    const response: ContentResponseDto = {
+      content: page as Record<string, unknown>,
+      meta: this.toMeta(doc),
     };
+    pages.set(cacheKey, response);
+    return response;
   }
 
-  async getPublishedDepositById(id: string): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    const detail = this.wrapBuild(`deposit:${id}`, () =>
-      buildDepositDetail(doc.content, id),
+  // ----------------------------------------------------------- public pages
+
+  getPublishedHome() {
+    return this.publishedPage(
+      'homepage',
+      (content) => buildHomePageContent(content),
+      'Content kind "published" not found',
     );
-    if (!detail) {
-      throw new NotFoundException(`Deposit "${id}" not found`);
-    }
-    return {
-      content: detail,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
   }
 
-  async getPublishedCreditsPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    return {
-      content: buildCreditsCatalog(doc.content),
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedDepositsPage() {
+    return this.publishedPage(
+      'deposits',
+      (content) => buildDepositsPage(content),
+      'Deposits page content not found',
+    );
   }
 
-  async getPublishedTariffsPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    return {
-      content: buildTariffsPage(doc.content),
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedDepositById(id: string) {
+    return this.publishedPage(
+      `deposit:${id}`,
+      (content) => buildDepositDetail(content, id),
+      `Deposit "${id}" not found`,
+    );
   }
 
-  async getPublishedTransfersPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    return {
-      content: buildTransfersPage(doc.content),
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedCreditsPage() {
+    return this.publishedPage(
+      'credits',
+      (content) => buildCreditsCatalog(content),
+      'Credits page content not found',
+    );
   }
 
-  async getPublishedAppBanner(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    return {
-      content: buildAppBanner(doc.content),
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedCreditById(id: string) {
+    return this.publishedPage(
+      `credit:${id}`,
+      (content) => buildCreditDetail(content, id),
+      `Credit "${id}" not found`,
+    );
   }
 
-  async getPublishedCreditById(id: string): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    const detail = buildCreditDetail(doc.content, id);
-    if (!detail) {
-      throw new NotFoundException(`Credit "${id}" not found`);
-    }
-    return {
-      content: detail,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedTariffsPage() {
+    return this.publishedPage(
+      'tariffs',
+      (content) => buildTariffsPage(content),
+      'Tariffs page content not found',
+    );
   }
 
-  async getPublishedCardsPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    return {
-      content: buildCardsPage(doc.content),
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedTransfersPage() {
+    return this.publishedPage(
+      'transfers',
+      (content) => buildTransfersPage(content),
+      'Transfers page content not found',
+    );
   }
 
-  async getPublishedCardById(id: string): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    const detail = buildCardDetail(doc.content, id);
-    if (!detail) {
-      throw new NotFoundException(`Card "${id}" not found`);
-    }
-    return {
-      content: detail,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedAppBanner() {
+    return this.publishedPage(
+      'appBanner',
+      (content) => buildAppBanner(content),
+      'App banner content not found',
+    );
   }
 
-  async getPublishedOfficesPage(): Promise<ContentResponseDto> {
-    const doc = await this.getPublishedDoc();
-    const page = this.wrapBuild('offices', () => buildOfficesPage(doc.content));
-    return {
-      content: page,
-      meta: {
-        updatedAt: new Date(doc.updatedAt).toISOString(),
-        updatedBy: doc.updatedBy,
-      },
-    };
+  getPublishedCardsPage() {
+    return this.publishedPage(
+      'cards',
+      (content) => buildCardsPage(content),
+      'Cards page content not found',
+    );
   }
+
+  getPublishedCardById(id: string) {
+    return this.publishedPage(
+      `card:${id}`,
+      (content) => buildCardDetail(content, id),
+      `Card "${id}" not found`,
+    );
+  }
+
+  getPublishedOfficesPage() {
+    return this.publishedPage(
+      'offices',
+      (content) => buildOfficesPage(content),
+      'Offices page content not found',
+    );
+  }
+
+  // ------------------------------------------------------------ CMS (draft)
 
   async getDraftWithStatus(): Promise<DraftContentResponseDto> {
-    await this.ensureSeeded();
-    const draft = await this.contentRepository.findByKind('draft');
-    const published = await this.contentRepository.findByKind('published');
-    if (!draft || !published) {
-      throw new NotFoundException('Content not found');
-    }
+    const [draft, published] = await Promise.all([
+      this.requireDoc('draft'),
+      this.requireDoc('published'),
+    ]);
+    return this.toDraftResponse(draft.content, draft, published);
+  }
 
-    const draftUpdatedAt = new Date(draft.updatedAt).getTime();
-    const publishedUpdatedAt = new Date(published.updatedAt).getTime();
-
+  private toDraftResponse(
+    content: Record<string, unknown>,
+    draft: Pick<SiteContentLean, 'updatedAt' | 'updatedBy'>,
+    published: Pick<SiteContentLean, 'updatedAt' | 'updatedBy'>,
+    hasUnpublishedChanges = new Date(draft.updatedAt).getTime() >
+      new Date(published.updatedAt).getTime(),
+  ): DraftContentResponseDto {
     return {
-      content: draft.content,
+      content,
       meta: {
-        updatedAt: new Date(draft.updatedAt).toISOString(),
-        updatedBy: draft.updatedBy,
+        ...this.toMeta(draft),
         draftUpdatedAt: new Date(draft.updatedAt).toISOString(),
         draftUpdatedBy: draft.updatedBy,
         publishedUpdatedAt: new Date(published.updatedAt).toISOString(),
         publishedUpdatedBy: published.updatedBy,
-        hasUnpublishedChanges: draftUpdatedAt > publishedUpdatedAt,
+        hasUnpublishedChanges,
       },
     };
   }
@@ -336,9 +350,7 @@ export class ContentService implements OnModuleInit {
     updatedBy = 'admin',
     actor?: AuditActorInput | null,
   ): Promise<DraftContentResponseDto> {
-    await this.ensureSeeded();
-
-    const previous = await this.contentRepository.findByKind('draft');
+    const previous = await this.requireDoc('draft');
     const incoming = body.content as unknown as Record<string, unknown>;
     const incomingHeader =
       incoming.header && typeof incoming.header === 'object'
@@ -353,10 +365,9 @@ export class ContentService implements OnModuleInit {
       },
     };
 
-    const changedSections = this.diffChangedSections(
-      previous?.content as Record<string, unknown> | undefined,
-      content,
-    );
+    assertSafeContent(content);
+
+    const changedSections = this.diffChangedSections(previous.content, content);
 
     await this.contentRepository.upsertByKind('draft', {
       content,
@@ -382,11 +393,7 @@ export class ContentService implements OnModuleInit {
     updatedBy = 'super_admin',
     actor?: AuditActorInput | null,
   ): Promise<DraftContentResponseDto> {
-    await this.ensureSeeded();
-    const draft = await this.contentRepository.findByKind('draft');
-    if (!draft) {
-      throw new NotFoundException('Draft not found');
-    }
+    const draft = await this.requireDoc('draft');
 
     const now = new Date();
     await this.contentRepository.upsertByKind('published', {
@@ -394,11 +401,7 @@ export class ContentService implements OnModuleInit {
       updatedAt: now,
       updatedBy,
     });
-
-    const published = await this.contentRepository.findByKind('published');
-    if (!published) {
-      throw new NotFoundException('Published not found');
-    }
+    this.invalidatePublishedCache();
 
     await this.auditService.log({
       action: 'content.published',
@@ -407,29 +410,23 @@ export class ContentService implements OnModuleInit {
       actor: actor ?? { email: updatedBy },
     });
 
-    return {
-      content: published.content,
-      meta: {
-        updatedAt: new Date(published.updatedAt).toISOString(),
-        updatedBy: published.updatedBy,
-        draftUpdatedAt: new Date(draft.updatedAt).toISOString(),
-        draftUpdatedBy: draft.updatedBy,
-        publishedUpdatedAt: new Date(published.updatedAt).toISOString(),
-        publishedUpdatedBy: published.updatedBy,
-        hasUnpublishedChanges: false,
-      },
-    };
+    const response = this.toDraftResponse(
+      draft.content,
+      draft,
+      { updatedAt: now, updatedBy },
+      false,
+    );
+    // After publishing, the top-level meta describes the published version.
+    response.meta.updatedAt = now.toISOString();
+    response.meta.updatedBy = updatedBy;
+    return response;
   }
 
   async reject(
     updatedBy = 'super_admin',
     actor?: AuditActorInput | null,
   ): Promise<DraftContentResponseDto> {
-    await this.ensureSeeded();
-    const published = await this.contentRepository.findByKind('published');
-    if (!published) {
-      throw new NotFoundException('Published not found');
-    }
+    const published = await this.requireDoc('published');
 
     await this.contentRepository.upsertByKind('draft', {
       content: published.content,

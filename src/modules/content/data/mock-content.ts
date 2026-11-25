@@ -1,4 +1,6 @@
-import * as staticHeader from './static-header.json';
+// Default import: `import * as` would add a synthetic `default` key (esModuleInterop)
+// that leaks into the stored header and is rejected by DTO validation on re-save.
+import staticHeader from './static-header.json';
 import { DEFAULT_CARDS } from './default-cards';
 import { DEFAULT_CREDITS } from './default-credits';
 import { DEFAULT_TARIFFS } from './default-tariffs';

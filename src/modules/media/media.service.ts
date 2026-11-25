@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,10 +10,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import crypto from 'crypto';
-import { Connection, Model, Types } from 'mongoose';
 import { GridFSBucket, ObjectId } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
 import { Readable } from 'stream';
 import { AuditActorInput, AuditService } from '../audit/audit.service';
+import { detectMedia, svgHasActiveContent } from './file-signature';
+import { ByteRange } from './http-range';
 import { MediaEntity } from './schemas/media.schema';
 
 export interface FileUploadResult {
@@ -37,6 +40,31 @@ export interface FileStorageResponse<T> {
   timestamp: string;
 }
 
+export type UploadedMedia = {
+  id: string;
+  url: string;
+  mimeType: string;
+  size: number;
+};
+
+/** A stored file that can be streamed from GridFS. */
+export type StoredFile = {
+  gridFsId: ObjectId;
+  filename: string;
+  mimeType: string;
+  size: number;
+};
+
+export type ResolvedMedia =
+  { kind: 'file'; file: StoredFile } | { kind: 'redirect'; url: string };
+
+/** Ids/filenames we ever generate: 32 hex chars + optional extension. */
+const MEDIA_KEY = /^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9]{1,8})?$/;
+const MEDIA_ID_HEX = /^[a-f0-9]{32}$/i;
+/** Ids of the optional external storage service. */
+const REMOTE_FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const REMOTE_TIMEOUT_MS = 8_000;
+
 @Injectable()
 export class MediaService implements OnModuleInit {
   private readonly fileStorageUrl: string;
@@ -53,10 +81,9 @@ export class MediaService implements OnModuleInit {
     private readonly mediaModel: Model<MediaEntity>,
     private readonly auditService: AuditService,
   ) {
-    this.fileStorageUrl = this.config.get<string>(
-      'FILE_STORAGE_URL',
-      'http://localhost:9000',
-    );
+    this.fileStorageUrl = (
+      this.config.get<string>('FILE_STORAGE_URL') ?? ''
+    ).replace(/\/$/, '');
     this.apiKeyId = this.config.get<string>('FILE_STORAGE_API_KEY_ID', '');
     this.apiKeySecret = this.config.get<string>(
       'FILE_STORAGE_API_KEY_SECRET',
@@ -72,6 +99,14 @@ export class MediaService implements OnModuleInit {
 
   onModuleInit() {
     this.ensureBucket();
+  }
+
+  /**
+   * The external storage is only contacted when it is fully configured.
+   * Otherwise every unknown public id would trigger an outbound request.
+   */
+  private get remoteConfigured(): boolean {
+    return Boolean(this.fileStorageUrl && this.apiKeyId && this.apiKeySecret);
   }
 
   private ensureBucket(): GridFSBucket {
@@ -102,47 +137,41 @@ export class MediaService implements OnModuleInit {
     ).replace(/\/$/, '');
   }
 
-  private extensionOf(file: Express.Multer.File): string {
-    const fromName = (file.originalname || '').includes('.')
-      ? `.${file.originalname.split('.').pop()?.toLowerCase()}`
-      : '';
-    if (fromName && fromName !== '.') return fromName;
-    const map: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/gif': '.gif',
-      'image/svg+xml': '.svg',
-      'video/mp4': '.mp4',
-      'video/webm': '.webm',
-    };
-    return map[file.mimetype] || '';
-  }
+  // ----------------------------------------------------------------- upload
 
   async upload(
     file: Express.Multer.File,
     category: string = 'website',
     isPublic: boolean = true,
     actor?: AuditActorInput | null,
-  ): Promise<{ id: string; url: string; mimeType: string; size: number }> {
+  ): Promise<UploadedMedia> {
+    // The client-supplied Content-Type is only a claim — decide from the bytes.
+    const detected = detectMedia(file.buffer);
+    if (!detected) {
+      throw new BadRequestException(
+        'Разрешены только изображения (jpeg, png, webp, gif, svg) и видео (mp4, webm)',
+      );
+    }
+    if (detected.mime === 'image/svg+xml' && svgHasActiveContent(file.buffer)) {
+      throw new BadRequestException(
+        'SVG содержит скрипты или активное содержимое и не может быть загружен',
+      );
+    }
+    const verified = { ...file, mimetype: detected.mime };
+
     // Default: store binary in MongoDB (GridFS). Optional remote only if explicitly preferred.
-    let result: {
-      id: string;
-      url: string;
-      mimeType: string;
-      size: number;
-    };
-    if (this.preferRemote && this.apiKeyId && this.apiKeySecret) {
+    let result: UploadedMedia;
+    if (this.preferRemote && this.remoteConfigured) {
       try {
-        result = await this.uploadRemote(file, category, isPublic);
+        result = await this.uploadRemote(verified, category, isPublic);
       } catch (error) {
         this.logger.warn(
-          `Remote file storage failed; falling back to MongoDB GridFS`,
+          `Remote file storage failed (${error instanceof Error ? error.message : error}); falling back to MongoDB GridFS`,
         );
-        result = await this.uploadToMongo(file);
+        result = await this.uploadToMongo(verified, detected.ext, actor);
       }
     } else {
-      result = await this.uploadToMongo(file);
+      result = await this.uploadToMongo(verified, detected.ext, actor);
     }
 
     await this.auditService.log({
@@ -151,7 +180,7 @@ export class MediaService implements OnModuleInit {
       summary: `Загружен файл: ${file.originalname}`,
       meta: {
         filename: file.originalname,
-        mimeType: file.mimetype,
+        mimeType: detected.mime,
         size: file.size,
         mediaId: result.id,
       },
@@ -165,28 +194,24 @@ export class MediaService implements OnModuleInit {
     file: Express.Multer.File,
     category: string,
     isPublic: boolean,
-  ): Promise<{ id: string; url: string; mimeType: string; size: number }> {
+  ): Promise<UploadedMedia> {
     const formData = new FormData();
-    const uint8Array = new Uint8Array(file.buffer);
-    const blob = new Blob([uint8Array], { type: file.mimetype });
+    const blob = new Blob([new Uint8Array(file.buffer)], {
+      type: file.mimetype,
+    });
     formData.append('file', blob, file.originalname);
     formData.append('category', category);
     formData.append('isPublic', String(isPublic));
     formData.append('expiry', '0');
 
-    const headers: Record<string, string> = {};
-    if (this.apiKeyId && this.apiKeySecret) {
-      const { signature } = this.generateSignature();
-      headers['x-api-key-id'] = this.apiKeyId;
-      headers['x-signature'] = signature;
-    }
-
+    const { signature } = this.generateSignature();
     const response = await fetch(
       `${this.fileStorageUrl}/api/v1/storage/upload`,
       {
         method: 'POST',
-        headers,
+        headers: { 'x-api-key-id': this.apiKeyId, 'x-signature': signature },
         body: formData,
+        signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS * 3),
       },
     );
 
@@ -218,122 +243,146 @@ export class MediaService implements OnModuleInit {
       id: result.data.fileId,
       url:
         fileUrl ||
-        `${this.fileStorageUrl}/api/v1/storage/${result.data.fileId}`,
+        `${this.fileStorageUrl}/api/v1/storage/${encodeURIComponent(result.data.fileId)}`,
       mimeType: result.data.mimeType,
       size: result.data.size,
     };
   }
 
-  /** Persist image binary in MongoDB GridFS + metadata document */
+  /** Persist binary in MongoDB GridFS + a metadata document. */
   private async uploadToMongo(
     file: Express.Multer.File,
-  ): Promise<{ id: string; url: string; mimeType: string; size: number }> {
+    extension: string,
+    actor?: AuditActorInput | null,
+  ): Promise<UploadedMedia> {
     const id = crypto.randomUUID().replace(/-/g, '');
-    const filename = `${id}${this.extensionOf(file)}`;
+    const filename = `${id}${extension}`;
+    const bucket = this.ensureBucket();
+
+    const uploadStream = bucket.openUploadStream(filename, {
+      metadata: {
+        mediaId: id,
+        originalName: file.originalname,
+        contentType: file.mimetype,
+      },
+    });
+    const gridFsId = uploadStream.id as ObjectId;
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        uploadStream.on('error', reject);
+        uploadStream.on('finish', () => resolve());
+        Readable.from(file.buffer).pipe(uploadStream);
+      });
+
+      const url = `${this.publicBaseUrl()}/api/media/${id}`;
+      await this.mediaModel.create({
+        filename,
+        mimeType: file.mimetype,
+        url,
+        size: file.size,
+        gridFsId: new Types.ObjectId(gridFsId.toString()),
+        uploadedBy: actor?.email ?? undefined,
+      });
+
+      return { id, url, mimeType: file.mimetype, size: file.size };
+    } catch (error) {
+      // Do not leave an orphaned GridFS file behind when the metadata (or the
+      // stream itself) failed — nothing would ever reference or delete it.
+      await bucket.delete(gridFsId).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  // ------------------------------------------------------------------- read
+
+  /** Finds the GridFS file behind a public id (`<hex>`) or filename (`<hex>.png`). */
+  private async findStoredFile(key: string): Promise<StoredFile | null> {
+    if (!MEDIA_KEY.test(key)) return null;
+
+    const doc =
+      (await this.mediaModel.findOne({ filename: key }).lean().exec()) ??
+      // Public URLs use the id without extension; filenames are `<id><ext>`.
+      // MEDIA_ID_HEX contains only hex digits, so the pattern needs no escaping.
+      (MEDIA_ID_HEX.test(key)
+        ? await this.mediaModel
+            .findOne({ filename: { $regex: `^${key}\\.` } })
+            .lean()
+            .exec()
+        : null);
+    if (!doc) return null;
 
     const bucket = this.ensureBucket();
-    const gridFsId = await new Promise<ObjectId>((resolve, reject) => {
-      const uploadStream = bucket.openUploadStream(filename, {
-        metadata: {
-          mediaId: id,
-          originalName: file.originalname,
-          contentType: file.mimetype,
-        },
-      });
-      uploadStream.on('error', reject);
-      uploadStream.on('finish', () => resolve(uploadStream.id as ObjectId));
-      Readable.from(file.buffer).pipe(uploadStream);
-    });
-
-    const url = `${this.publicBaseUrl()}/api/media/${id}`;
-    await this.mediaModel.create({
-      filename,
-      mimeType: file.mimetype,
-      url,
-      size: file.size,
-      gridFsId: new Types.ObjectId(gridFsId.toString()),
-    });
+    // Legacy metadata has no gridFsId — fall back to the GridFS filename.
+    const gridFile = doc.gridFsId
+      ? await bucket
+          .find({ _id: new ObjectId(doc.gridFsId.toString()) })
+          .limit(1)
+          .next()
+      : await bucket
+          .find({ filename: doc.filename })
+          .sort({ uploadDate: -1 })
+          .limit(1)
+          .next();
+    if (!gridFile) return null;
 
     return {
-      id,
-      url,
-      mimeType: file.mimetype,
-      size: file.size,
+      gridFsId: gridFile._id,
+      filename: doc.filename,
+      mimeType: doc.mimeType || 'application/octet-stream',
+      size: gridFile.length,
     };
   }
 
-  async readFromMongo(
-    idOrFilename: string,
-  ): Promise<{ buffer: Buffer; mimeType: string }> {
-    const safe = idOrFilename.replace(/[/\\]/g, '');
-    if (!safe || safe.includes('..')) {
-      throw new NotFoundException('Media not found');
-    }
-
-    const doc =
-      (await this.mediaModel.findOne({ filename: safe }).lean()) ||
-      (await this.mediaModel
-        .findOne({
-          filename: {
-            $regex: `^${safe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
-          },
-        })
-        .lean());
-
-    if (!doc) {
-      throw new NotFoundException('Media not found');
-    }
-
-    if (doc.gridFsId) {
-      const buffer = await this.downloadGridFs(doc.gridFsId);
-      return { buffer, mimeType: doc.mimeType || 'application/octet-stream' };
-    }
-
-    // Legacy: try GridFS by filename if metadata has no gridFsId
-    try {
-      const buffer = await this.downloadGridFsByFilename(doc.filename);
-      return { buffer, mimeType: doc.mimeType || 'application/octet-stream' };
-    } catch {
-      throw new NotFoundException('Media not found');
-    }
+  /** Streams (a range of) a stored file straight from GridFS — no buffering. */
+  openStream(file: StoredFile, range?: ByteRange): Readable {
+    const bucket = this.ensureBucket();
+    return bucket.openDownloadStream(
+      file.gridFsId,
+      range ? { start: range.start, end: range.end + 1 } : undefined,
+    );
   }
 
-  private downloadGridFs(id: Types.ObjectId | ObjectId): Promise<Buffer> {
-    const objectId = id instanceof ObjectId ? id : new ObjectId(String(id));
-    const bucket = this.ensureBucket();
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const stream = bucket.openDownloadStream(objectId);
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+  /** Resolve media for `GET /api/media/:id` — local GridFS first, remote as a fallback. */
+  async getById(id: string): Promise<ResolvedMedia> {
+    const file = await this.findStoredFile(id);
+    if (file) return { kind: 'file', file };
+
+    // Unknown locally: only ask the external storage when it is configured and
+    // the id has the shape of one of its ids.
+    if (this.remoteConfigured && REMOTE_FILE_ID.test(id)) {
+      const url = await this.getFileUrl(id);
+      if (url) return { kind: 'redirect', url };
+    }
+    throw new NotFoundException('Media not found');
   }
 
-  private downloadGridFsByFilename(filename: string): Promise<Buffer> {
-    const bucket = this.ensureBucket();
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const stream = bucket.openDownloadStreamByName(filename);
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+  /** Legacy `GET /api/media/file/:filename` — local files only. */
+  async getByFilename(filename: string): Promise<StoredFile> {
+    const file = await this.findStoredFile(filename);
+    if (!file) throw new NotFoundException('Media not found');
+    return file;
   }
 
   async getFileUrl(fileId: string, expiresIn: number = 86400): Promise<string> {
+    if (!this.remoteConfigured) return '';
+    if (!REMOTE_FILE_ID.test(fileId)) {
+      throw new BadRequestException('Некорректный идентификатор файла');
+    }
     try {
       const response = await fetch(
-        `${this.fileStorageUrl}/api/v1/storage/${fileId}/url?expiresIn=${expiresIn}`,
+        `${this.fileStorageUrl}/api/v1/storage/${encodeURIComponent(fileId)}/url?expiresIn=${Number(expiresIn)}`,
         {
           method: 'GET',
           headers: {
             'x-api-key-id': this.apiKeyId,
             'x-signature': this.generateSignature().signature,
           },
+          signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
         },
       );
 
+      if (response.status === 404) return '';
       if (!response.ok) {
         throw new HttpException(
           `Failed to get file URL: ${response.statusText}`,
@@ -345,7 +394,10 @@ export class MediaService implements OnModuleInit {
         await response.json();
       return result.data?.url || '';
     } catch (error) {
-      this.logger.error(`Failed to get file URL: ${fileId}`, error);
+      this.logger.error(
+        `Failed to get file URL: ${fileId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       if (error instanceof HttpException) {
         throw error;
       }
@@ -354,29 +406,5 @@ export class MediaService implements OnModuleInit {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
-  }
-
-  /**
-   * Resolve media for GET /api/media/:id — prefer streaming from MongoDB;
-   * fall back to remote URL redirect when not in GridFS.
-   */
-  async getById(
-    id: string,
-  ): Promise<
-    | { kind: 'buffer'; buffer: Buffer; mimeType: string }
-    | { kind: 'redirect'; url: string }
-  > {
-    try {
-      const file = await this.readFromMongo(id);
-      return { kind: 'buffer', buffer: file.buffer, mimeType: file.mimeType };
-    } catch {
-      // not in Mongo — try remote storage id
-    }
-
-    const fileUrl = await this.getFileUrl(id);
-    if (!fileUrl) {
-      throw new NotFoundException('Media not found');
-    }
-    return { kind: 'redirect', url: fileUrl };
   }
 }

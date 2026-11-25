@@ -5,6 +5,8 @@ export type AuthUser = {
   userId: string;
   email: string;
   role: UserRole;
+  /** True while the user still has a temporary password. */
+  mustChangePassword: boolean;
 };
 
 export const CurrentUser = createParamDecorator(

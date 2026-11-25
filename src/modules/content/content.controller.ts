@@ -8,6 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Request } from 'express';
 import {
   AuthUser,
@@ -17,10 +18,16 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { SlugPipe } from '../../common/pipes/slug.pipe';
 import { actorFromUser } from '../audit/audit-actor.util';
 import { ContentService } from './content.service';
 import { SaveDraftDto } from './dto/save-draft.dto';
 
+/**
+ * The `published/*` GETs are public, served from an in-memory cache and are
+ * called server-side by the landing (one shared IP), so the per-IP limit that
+ * protects the authenticated endpoints would only ever hurt real traffic.
+ */
 @Controller('api/content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
@@ -46,59 +53,70 @@ export class ContentController {
     );
   }
 
+  @SkipThrottle()
   @Get('published')
   getPublished() {
-    return this.contentService.getByKind('published');
+    return this.contentService.getPublishedHome();
   }
 
+  @SkipThrottle()
   @Get('published/deposits')
   getPublishedDeposits() {
     return this.contentService.getPublishedDepositsPage();
   }
 
+  @SkipThrottle()
   @Get('published/deposits/:id')
-  getPublishedDepositById(@Param('id') id: string) {
+  getPublishedDepositById(@Param('id', SlugPipe) id: string) {
     return this.contentService.getPublishedDepositById(id);
   }
 
+  @SkipThrottle()
   @Get('published/cards')
   getPublishedCards() {
     return this.contentService.getPublishedCardsPage();
   }
 
+  @SkipThrottle()
   @Get('published/cards/:id')
-  getPublishedCardById(@Param('id') id: string) {
+  getPublishedCardById(@Param('id', SlugPipe) id: string) {
     return this.contentService.getPublishedCardById(id);
   }
 
+  @SkipThrottle()
   @Get('published/offices')
   getPublishedOffices() {
     return this.contentService.getPublishedOfficesPage();
   }
 
+  @SkipThrottle()
   @Get('published/credits')
   getPublishedCredits() {
     return this.contentService.getPublishedCreditsPage();
   }
 
+  @SkipThrottle()
+  @Get('published/credits/:id')
+  getPublishedCreditById(@Param('id', SlugPipe) id: string) {
+    return this.contentService.getPublishedCreditById(id);
+  }
+
+  @SkipThrottle()
   @Get('published/tariffs')
   getPublishedTariffs() {
     return this.contentService.getPublishedTariffsPage();
   }
 
+  @SkipThrottle()
   @Get('published/transfers')
   getPublishedTransfers() {
     return this.contentService.getPublishedTransfersPage();
   }
 
+  @SkipThrottle()
   @Get('published/app-banner')
   getPublishedAppBanner() {
     return this.contentService.getPublishedAppBanner();
-  }
-
-  @Get('published/credits/:id')
-  getPublishedCreditById(@Param('id') id: string) {
-    return this.contentService.getPublishedCreditById(id);
   }
 
   @Post('publish')

@@ -11,6 +11,8 @@ export type SiteContentLean = {
   updatedBy: string;
 };
 
+const CONTENT_KINDS: ContentKind[] = ['draft', 'published'];
+
 @Injectable()
 export class ContentRepository {
   constructor(
@@ -18,26 +20,27 @@ export class ContentRepository {
     private readonly contentModel: Model<SiteContentEntity>,
   ) {}
 
-  async count(): Promise<number> {
-    return this.contentModel.countDocuments();
-  }
-
+  /**
+   * Idempotent and race-free: `$setOnInsert` creates a missing document and
+   * leaves an existing one untouched, so concurrent instances starting at the
+   * same time (or a half-seeded database) cannot cause duplicates or errors.
+   */
   async seed(): Promise<void> {
     const now = new Date();
-    await this.contentModel.insertMany([
-      {
-        kind: 'draft',
-        updatedAt: now,
-        updatedBy: 'system',
-        content: MOCK_CONTENT,
-      },
-      {
-        kind: 'published',
-        updatedAt: now,
-        updatedBy: 'system',
-        content: MOCK_CONTENT,
-      },
-    ]);
+    for (const kind of CONTENT_KINDS) {
+      await this.contentModel.updateOne(
+        { kind },
+        {
+          $setOnInsert: {
+            kind,
+            updatedAt: now,
+            updatedBy: 'system',
+            content: MOCK_CONTENT,
+          },
+        },
+        { upsert: true },
+      );
+    }
   }
 
   async findByKind(kind: ContentKind): Promise<SiteContentLean | null> {
@@ -66,5 +69,32 @@ export class ContentRepository {
       },
       { upsert: true },
     );
+  }
+
+  /**
+   * Sets a single top-level section without rewriting the whole document, so a
+   * startup migration cannot overwrite an editor's concurrent save.
+   */
+  async setSection(
+    kind: ContentKind,
+    key: string,
+    value: unknown,
+  ): Promise<void> {
+    await this.contentModel.updateOne(
+      { kind },
+      { $set: { [`content.${key}`]: value } },
+    );
+  }
+
+  /**
+   * Removes a dotted path (e.g. `content.header.default`) from every document
+   * that still has it. Idempotent; used to clean up data written by old bugs.
+   */
+  async unsetPath(path: string): Promise<number> {
+    const result = await this.contentModel.updateMany(
+      { [path]: { $exists: true } },
+      { $unset: { [path]: '' } },
+    );
+    return result.modifiedCount;
   }
 }

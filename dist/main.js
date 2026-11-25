@@ -3,32 +3,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const core_1 = require("@nestjs/core");
-const express_1 = require("express");
 const app_module_1 = require("./app.module");
+const app_setup_1 = require("./app.setup");
 async function bootstrap() {
-    const app = await core_1.NestFactory.create(app_module_1.AppModule, { bodyParser: false });
-    const config = app.get(config_1.ConfigService);
-    const bodyLimit = config.get('BODY_LIMIT')?.trim() || '25mb';
-    app.use((0, express_1.json)({ limit: bodyLimit }));
-    app.use((0, express_1.urlencoded)({ extended: true, limit: bodyLimit }));
-    const corsOrigins = (config.get('CORS_ORIGINS') ??
-        'http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,https://cms-test.example.com,https://landing-test.example.com')
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean);
-    app.enableCors({
-        origin: corsOrigins,
-        credentials: true,
+    const app = await core_1.NestFactory.create(app_module_1.AppModule, {
+        bodyParser: false,
     });
-    app.useGlobalPipes(new common_1.ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-        transformOptions: { enableImplicitConversion: true },
-    }));
-    const port = Number(config.get('PORT') ?? 4000);
+    (0, app_setup_1.configureApp)(app);
+    const port = Number(app.get(config_1.ConfigService).get('PORT') ?? 4000);
     await app.listen(port);
-    console.log(`dashboard-backend listening on http://localhost:${port}`);
+    new common_1.Logger('Bootstrap').log(`dashboard-backend listening on http://localhost:${port}`);
 }
 bootstrap();
 //# sourceMappingURL=main.js.map

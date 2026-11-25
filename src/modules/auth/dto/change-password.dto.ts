@@ -1,12 +1,16 @@
-import { IsString, Matches, MinLength } from 'class-validator';
-import {
-  PASSWORD_MESSAGE,
-  PASSWORD_PATTERN,
-} from '../../users/dto/create-user.dto';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { StrongPassword } from '../../../common/validation/strong-password.decorator';
 
 export class ChangePasswordDto {
+  /**
+   * Required for a regular password change. Optional only while the account
+   * still has a temporary password (the user has just typed it to log in).
+   */
+  @IsOptional()
   @IsString()
-  @MinLength(8, { message: PASSWORD_MESSAGE })
-  @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
+  @MaxLength(128)
+  currentPassword?: string;
+
+  @StrongPassword()
   newPassword: string;
 }

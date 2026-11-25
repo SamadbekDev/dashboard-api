@@ -2,19 +2,18 @@ import { Request } from 'express';
 import { AuthUser } from '../../common/decorators/current-user.decorator';
 import { AuditActorInput } from './audit.service';
 
+/**
+ * Client IP as resolved by Express. X-Forwarded-For is deliberately NOT read
+ * here: any client can send it. Set TRUST_PROXY so Express only honours it
+ * when the request really came through your reverse proxy.
+ */
 export function clientIp(req: Request): string | null {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0]?.trim() || null;
-  }
-  if (Array.isArray(forwarded) && forwarded[0]) {
-    return forwarded[0].split(',')[0]?.trim() || null;
-  }
-  return req.ip ?? req.socket?.remoteAddress ?? null;
+  const ip = req.ip ?? req.socket?.remoteAddress ?? null;
+  return ip ? ip.replace(/^::ffff:/, '') : null;
 }
 
 export function actorFromUser(
-  user: AuthUser | null | undefined,
+  user: Pick<AuthUser, 'userId' | 'email' | 'role'> | null | undefined,
   req?: Request,
 ): AuditActorInput {
   return {

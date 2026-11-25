@@ -12,6 +12,9 @@ const config_1 = require("@nestjs/config");
 const core_1 = require("@nestjs/core");
 const mongoose_1 = require("@nestjs/mongoose");
 const throttler_1 = require("@nestjs/throttler");
+const app_exception_filter_1 = require("./common/filters/app-exception.filter");
+const per_email_throttle_1 = require("./common/throttling/per-email-throttle");
+const env_validation_1 = require("./config/env.validation");
 const audit_module_1 = require("./modules/audit/audit.module");
 const auth_module_1 = require("./modules/auth/auth.module");
 const content_module_1 = require("./modules/content/content.module");
@@ -24,13 +27,26 @@ exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
-            config_1.ConfigModule.forRoot({ isGlobal: true }),
+            config_1.ConfigModule.forRoot({
+                isGlobal: true,
+                cache: true,
+                validate: env_validation_1.validateEnv,
+                ignoreEnvFile: process.env.NODE_ENV === 'test',
+            }),
             throttler_1.ThrottlerModule.forRootAsync({
                 inject: [config_1.ConfigService],
                 useFactory: (config) => [
                     {
+                        name: 'default',
                         ttl: Number(config.get('THROTTLE_TTL_MS') ?? 60_000),
                         limit: Number(config.get('THROTTLE_LIMIT') ?? 60),
+                    },
+                    {
+                        name: 'perEmail',
+                        ttl: 60_000,
+                        limit: Number(config.get('LOGIN_RATE_LIMIT_EMAIL') ?? 5),
+                        getTracker: per_email_throttle_1.perEmailTracker,
+                        skipIf: per_email_throttle_1.skipUnlessPerEmail,
                     },
                 ],
             }),
@@ -48,7 +64,10 @@ exports.AppModule = AppModule = __decorate([
             health_module_1.HealthModule,
             audit_module_1.AuditModule,
         ],
-        providers: [{ provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard }],
+        providers: [
+            { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard },
+            { provide: core_1.APP_FILTER, useClass: app_exception_filter_1.AppExceptionFilter },
+        ],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

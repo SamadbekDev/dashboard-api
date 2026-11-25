@@ -125,9 +125,12 @@ Base URL (local): `http://localhost:4000`
 
 - Body: binary image data
 - Headers:
-  - `Content-Type`: `image/jpeg | image/png | image/webp | image/gif | image/svg+xml`
+  - `Content-Type`: `image/jpeg | image/png | image/webp | image/gif | image/svg+xml | video/mp4 | video/webm`
   - `Cache-Control`: `public, max-age=31536000, immutable`
   - `Content-Disposition`: `inline; filename="..."`
+  - `ETag` (повторный запрос с `If-None-Match` → `304`)
+  - `Accept-Ranges: bytes` — поддерживаются `Range`-запросы (`206`, `416`); файл отдаётся потоком из GridFS
+  - `Content-Type` определяется по содержимому файла при загрузке, а не по заголовку клиента
 
 ### Response `404`
 
@@ -149,9 +152,12 @@ Base URL (local): `http://localhost:4000`
 ```json
 {
   "status": "ok",
-  "service": "dashboard-backend"
+  "service": "dashboard-backend",
+  "db": "up"
 }
 ```
+
+Если MongoDB недоступна — `503` с `"status": "error", "db": "down"` (по нему CI и Docker HEALTHCHECK считают сервис нездоровым).
 
 ## 4) GET `/`
 
@@ -167,14 +173,13 @@ Base URL (local): `http://localhost:4000`
   "endpoints": {
     "health": "GET /api/health",
     "login": "POST /api/auth/login",
-    "draft": "GET|PUT /api/content/draft",
     "published": "GET /api/content/published",
-    "publish": "POST /api/content/publish",
-    "mediaUpload": "POST /api/media/upload",
     "mediaFile": "GET /api/media/:id"
   }
 }
 ```
+
+(в ответе перечислены все публичные и CMS-эндпоинты; здесь показано сокращённо)
 
 ## 5) GET `/api/content/draft` (CMS, не лендинг)
 

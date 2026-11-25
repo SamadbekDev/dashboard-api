@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PassportModule } from '@nestjs/passport';
+import { getJwtExpiresIn, getJwtSecret } from '../../config/app-config';
 import { AuditModule } from '../audit/audit.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordService } from './password.service';
 import { UserEntity, UserSchema } from './schemas/user.schema';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -16,18 +18,22 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') ?? 'dev-jwt-secret-change-me',
+        secret: getJwtSecret(config),
         signOptions: {
-          expiresIn: (config.get<string>('JWT_EXPIRES_IN') ??
-            '7d') as `${number}d`,
+          algorithm: 'HS256',
+          // Numeric strings are seconds, "15m" / "7d" are durations.
+          expiresIn: (/^\d+$/.test(getJwtExpiresIn(config))
+            ? Number(getJwtExpiresIn(config))
+            : getJwtExpiresIn(config)) as JwtSignOptions['expiresIn'],
         },
+        verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
     MongooseModule.forFeature([{ name: UserEntity.name, schema: UserSchema }]),
     AuditModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtModule, PassportModule],
+  providers: [AuthService, JwtStrategy, PasswordService],
+  exports: [AuthService, PasswordService, JwtModule, PassportModule],
 })
 export class AuthModule {}
