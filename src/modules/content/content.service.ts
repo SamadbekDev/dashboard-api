@@ -82,6 +82,13 @@ export class ContentService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureSeeded();
+    // Clean up the JSON-module artifact stored by older builds (see mock-content.ts).
+    const cleaned = await this.contentRepository.unsetContentField(
+      'header.default',
+    );
+    if (cleaned > 0) {
+      this.logger.log(`Removed stray header.default from ${cleaned} doc(s)`);
+    }
     await this.ensureSection(
       'credits',
       DEFAULT_CREDITS,
@@ -431,10 +438,14 @@ export class ContentService implements OnModuleInit {
       throw new NotFoundException('Published not found');
     }
 
+    // Draft becomes identical to published, so it must carry published's
+    // timestamp: hasUnpublishedChanges compares draft vs published updatedAt,
+    // and "now" would make an untouched draft look modified. Who rejected
+    // and when is recorded in the audit log below.
     await this.contentRepository.upsertByKind('draft', {
       content: published.content,
-      updatedAt: new Date(),
-      updatedBy,
+      updatedAt: published.updatedAt,
+      updatedBy: published.updatedBy,
     });
 
     await this.auditService.log({

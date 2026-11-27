@@ -9,16 +9,27 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
+import { AuthUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { AuditActorInput, AuditService } from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
-import { UserDocument, UserEntity } from './schemas/user.schema';
+import {
+  resolveMustChangePassword,
+  UserDocument,
+  UserEntity,
+} from './schemas/user.schema';
 
 export type JwtPayload = {
   sub: string;
   email: string;
   role: UserRole;
 };
+
+/**
+ * Compared against when the email is unknown, so a failed login takes the
+ * same time whether or not the account exists (no user enumeration by timing).
+ */
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('timing-equaliser', 10);
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -93,7 +104,9 @@ export class AuthService implements OnModuleInit {
         10,
       ),
       role: UserRole.SUPER_ADMIN,
-      mustChangePassword: false,
+      // The built-in default password is public (it is in the source code),
+      // so force a change on first login when it is used.
+      mustChangePassword: !superAdminPassword,
     });
   }
 
@@ -119,6 +132,7 @@ export class AuthService implements OnModuleInit {
     const user = await this.userModel.findOne({ email }).exec();
 
     if (!user) {
+      await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
       await this.auditService.log({
         action: 'auth.login_failed',
         resource: 'auth',
@@ -174,16 +188,7 @@ export class AuthService implements OnModuleInit {
       await user.save();
     }
 
-    const payload: JwtPayload = {
-      sub: user._id.toString(),
-      email: user.email,
-      role: user.role,
-    };
-
-    const mustChangePassword =
-      user.role === UserRole.ADMIN
-        ? user.mustChangePassword !== false
-        : user.mustChangePassword === true;
+    const mustChangePassword = resolveMustChangePassword(user);
 
     await this.auditService.log({
       action: 'auth.login_success',
@@ -199,7 +204,7 @@ export class AuthService implements OnModuleInit {
     });
 
     return {
-      accessToken: await this.jwtService.signAsync(payload),
+      accessToken: await this.signToken(user),
       user: {
         id: user._id.toString(),
         email: user.email,
@@ -207,6 +212,15 @@ export class AuthService implements OnModuleInit {
         mustChangePassword,
       },
     };
+  }
+
+  private signToken(user: UserDocument): Promise<string> {
+    const payload: JwtPayload = {
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+    };
+    return this.jwtService.signAsync(payload);
   }
 
   async changePassword(
@@ -221,6 +235,8 @@ export class AuthService implements OnModuleInit {
 
     user.passwordHash = await bcrypt.hash(newPassword, 10);
     user.mustChangePassword = false;
+    // Invalidates every token issued before now (other sessions, stolen tokens).
+    user.passwordChangedAt = new Date();
     await user.save();
 
     await this.auditService.log({
@@ -239,16 +255,34 @@ export class AuthService implements OnModuleInit {
       email: user.email,
       role: user.role,
       mustChangePassword: false,
+      // The caller's old token is now rejected — the client must switch to this one.
+      accessToken: await this.signToken(user),
     };
   }
 
-  async validateUserById(userId: string) {
+  /**
+   * @param issuedAt JWT `iat` (seconds). Tokens issued before the last
+   *                 password change are rejected.
+   */
+  async validateUserById(
+    userId: string,
+    issuedAt?: number,
+  ): Promise<AuthUser | null> {
     const user = await this.userModel.findById(userId).exec();
     if (!user) return null;
+
+    if (user.passwordChangedAt) {
+      // iat has 1-second resolution; a token signed in the same second as
+      // the change (i.e. the one returned by changePassword) stays valid.
+      const changedAtSec = Math.floor(user.passwordChangedAt.getTime() / 1000);
+      if (issuedAt === undefined || issuedAt < changedAtSec) return null;
+    }
+
     return {
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      mustChangePassword: resolveMustChangePassword(user),
     };
   }
 }

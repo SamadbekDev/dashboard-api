@@ -24,6 +24,22 @@ export class UserEntity {
 
   @Prop({ type: Date, default: null })
   lockedUntil: Date | null;
+
+  /** Tokens issued before this moment are rejected (set on password change). */
+  @Prop({ type: Date, default: null })
+  passwordChangedAt?: Date | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(UserEntity);
+
+/**
+ * Admins created before the flag existed have it undefined — treat them as
+ * "must change". Other roles only when explicitly set.
+ */
+export function resolveMustChangePassword(
+  user: Pick<UserEntity, 'role' | 'mustChangePassword'>,
+): boolean {
+  return user.role === UserRole.ADMIN
+    ? user.mustChangePassword !== false
+    : user.mustChangePassword === true;
+}

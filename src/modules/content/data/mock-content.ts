@@ -1,4 +1,7 @@
-import * as staticHeader from './static-header.json';
+// Default import: with esModuleInterop, `import * as` yields a namespace that
+// carries an extra `default` key, which leaked into saved drafts and made
+// PUT /api/content/draft fail validation ("property default should not exist").
+import staticHeader from './static-header.json';
 import { DEFAULT_CARDS } from './default-cards';
 import { DEFAULT_CREDITS } from './default-credits';
 import { DEFAULT_TARIFFS } from './default-tariffs';

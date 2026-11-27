@@ -40,6 +40,19 @@ export class ContentRepository {
     ]);
   }
 
+  /**
+   * Removes a field from the content of every document (draft and published)
+   * without touching updatedAt / updatedBy.
+   * @returns number of documents modified
+   */
+  async unsetContentField(path: string): Promise<number> {
+    const result = await this.contentModel.updateMany(
+      { [`content.${path}`]: { $exists: true } },
+      { $unset: { [`content.${path}`]: '' } },
+    );
+    return result.modifiedCount;
+  }
+
   async findByKind(kind: ContentKind): Promise<SiteContentLean | null> {
     return this.contentModel
       .findOne({ kind })

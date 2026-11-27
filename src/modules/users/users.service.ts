@@ -10,7 +10,11 @@ import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { AuditActorInput, AuditService } from '../audit/audit.service';
-import { UserDocument, UserEntity } from '../auth/schemas/user.schema';
+import {
+  resolveMustChangePassword,
+  UserDocument,
+  UserEntity,
+} from '../auth/schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
@@ -97,16 +101,11 @@ export class UsersService {
   }
 
   private toSafeUser(user: UserDocument) {
-    const mustChangePassword =
-      user.role === UserRole.ADMIN
-        ? user.mustChangePassword !== false
-        : user.mustChangePassword === true;
-
     return {
       id: user._id.toString(),
       email: user.email,
       role: user.role,
-      mustChangePassword,
+      mustChangePassword: resolveMustChangePassword(user),
     };
   }
 }

@@ -29,6 +29,13 @@ export interface FileUploadResult {
   url?: string;
 }
 
+/** A file stored in MongoDB GridFS, ready to be streamed. */
+export interface StoredFile {
+  gridFsId: ObjectId;
+  length: number;
+  mimeType: string;
+}
+
 export interface FileStorageResponse<T> {
   success: boolean;
   message: string;
@@ -132,7 +139,7 @@ export class MediaService implements OnModuleInit {
       mimeType: string;
       size: number;
     };
-    if (this.preferRemote && this.apiKeyId && this.apiKeySecret) {
+    if (this.preferRemote && this.remoteStorageConfigured()) {
       try {
         result = await this.uploadRemote(file, category, isPublic);
       } catch (error) {
@@ -262,9 +269,11 @@ export class MediaService implements OnModuleInit {
     };
   }
 
-  async readFromMongo(
-    idOrFilename: string,
-  ): Promise<{ buffer: Buffer; mimeType: string }> {
+  /**
+   * Looks up a stored file's metadata (not its bytes) by media id or filename.
+   * Throws 404 when there is no metadata document or no GridFS binary.
+   */
+  async findStoredFile(idOrFilename: string): Promise<StoredFile> {
     const safe = idOrFilename.replace(/[/\\]/g, '');
     if (!safe || safe.includes('..')) {
       throw new NotFoundException('Media not found');
@@ -284,41 +293,45 @@ export class MediaService implements OnModuleInit {
       throw new NotFoundException('Media not found');
     }
 
-    if (doc.gridFsId) {
-      const buffer = await this.downloadGridFs(doc.gridFsId);
-      return { buffer, mimeType: doc.mimeType || 'application/octet-stream' };
-    }
+    const bucket = this.ensureBucket();
+    // Legacy documents have no gridFsId: fall back to the latest GridFS
+    // revision with the same filename.
+    const gridFile = doc.gridFsId
+      ? await bucket
+          .find({ _id: new ObjectId(String(doc.gridFsId)) })
+          .limit(1)
+          .next()
+      : await bucket
+          .find({ filename: doc.filename })
+          .sort({ uploadDate: -1 })
+          .limit(1)
+          .next();
 
-    // Legacy: try GridFS by filename if metadata has no gridFsId
-    try {
-      const buffer = await this.downloadGridFsByFilename(doc.filename);
-      return { buffer, mimeType: doc.mimeType || 'application/octet-stream' };
-    } catch {
+    if (!gridFile) {
       throw new NotFoundException('Media not found');
     }
+
+    return {
+      gridFsId: gridFile._id,
+      length: gridFile.length,
+      mimeType: doc.mimeType || 'application/octet-stream',
+    };
   }
 
-  private downloadGridFs(id: Types.ObjectId | ObjectId): Promise<Buffer> {
-    const objectId = id instanceof ObjectId ? id : new ObjectId(String(id));
-    const bucket = this.ensureBucket();
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const stream = bucket.openDownloadStream(objectId);
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+  /**
+   * Streams a stored file (or the inclusive byte range [start, end]) straight
+   * from GridFS, without loading the whole file into memory.
+   */
+  openStream(file: StoredFile, range?: { start: number; end: number }) {
+    return this.ensureBucket().openDownloadStream(
+      file.gridFsId,
+      // GridFS `end` is exclusive; HTTP ranges are inclusive.
+      range ? { start: range.start, end: range.end + 1 } : undefined,
+    );
   }
 
-  private downloadGridFsByFilename(filename: string): Promise<Buffer> {
-    const bucket = this.ensureBucket();
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const stream = bucket.openDownloadStreamByName(filename);
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+  private remoteStorageConfigured(): boolean {
+    return Boolean(this.apiKeyId && this.apiKeySecret);
   }
 
   async getFileUrl(fileId: string, expiresIn: number = 86400): Promise<string> {
@@ -363,14 +376,19 @@ export class MediaService implements OnModuleInit {
   async getById(
     id: string,
   ): Promise<
-    | { kind: 'buffer'; buffer: Buffer; mimeType: string }
-    | { kind: 'redirect'; url: string }
+    { kind: 'file'; file: StoredFile } | { kind: 'redirect'; url: string }
   > {
     try {
-      const file = await this.readFromMongo(id);
-      return { kind: 'buffer', buffer: file.buffer, mimeType: file.mimeType };
-    } catch {
+      return { kind: 'file', file: await this.findStoredFile(id) };
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
       // not in Mongo — try remote storage id
+    }
+
+    // Without credentials the remote lookup can only fail (503); the file
+    // simply does not exist.
+    if (!this.remoteStorageConfigured()) {
+      throw new NotFoundException('Media not found');
     }
 
     const fileUrl = await this.getFileUrl(id);
