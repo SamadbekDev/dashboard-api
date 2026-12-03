@@ -18,6 +18,10 @@ export class SiteContentEntity {
 
   @Prop({ required: true, type: Object })
   content: Record<string, unknown>;
+
+  /** One-time data migrations already applied to this document. */
+  @Prop({ type: [String], default: [] })
+  migrations: string[];
 }
 
 export const SiteContentSchema =

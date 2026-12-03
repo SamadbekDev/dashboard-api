@@ -9,7 +9,11 @@ import { ConfigService } from '@nestjs/config';
 import { AuditActorInput, AuditService } from '../audit/audit.service';
 import { assertSafeContent } from './content-safety';
 import { ContentRepository, SiteContentLean } from './content.repository';
-import { buildAppBanner, DEFAULT_APP_BANNER } from './data/default-app-banner';
+import {
+  buildAppBanner,
+  DEFAULT_APP_BANNER,
+  missingAppBannerKeys,
+} from './data/default-app-banner';
 import {
   buildCardDetail,
   buildCardsPage,
@@ -25,7 +29,16 @@ import {
   buildTransfersPage,
   DEFAULT_TRANSFERS,
 } from './data/default-transfers';
-import { STATIC_HEADER } from './data/mock-content';
+import { DEFAULT_DOCUMENTS } from './data/default-documents';
+import {
+  DEFAULT_ABOUT,
+  DEFAULT_APPEALS,
+  DEFAULT_BLANKS,
+  DEFAULT_BUSINESS,
+  DEFAULT_INVESTORS,
+} from './data/default-pages';
+import { DEFAULT_VACANCIES } from './data/default-vacancies';
+import { withPressNews } from './data/press-news';
 import {
   ContentMetaDto,
   ContentResponseDto,
@@ -37,7 +50,10 @@ import {
   buildDepositsPage,
   buildHomePageContent,
   buildOfficesPage,
+  buildPageSection,
+  isPageSection,
 } from './page-content.helper';
+import { migrateContent } from './migrate-content';
 import { ContentKind } from './schemas/site-content.schema';
 
 type Section = {
@@ -46,6 +62,11 @@ type Section = {
   /** True when the stored value is already usable and must not be replaced. */
   isPresent: (value: unknown) => boolean;
 };
+
+const isFilled = (value: unknown) =>
+  Boolean(value) &&
+  typeof value === 'object' &&
+  Object.keys(value as object).length > 0;
 
 const hasProducts = (value: unknown) =>
   Boolean((value as { products?: unknown[] } | undefined)?.products?.length);
@@ -69,6 +90,22 @@ const SECTIONS: Section[] = [
     defaultValue: DEFAULT_APP_BANNER,
     isPresent: (v) => Boolean((v as { title?: unknown })?.title),
   },
+  {
+    key: 'vacancies',
+    defaultValue: DEFAULT_VACANCIES,
+    isPresent: (v) => Array.isArray((v as { items?: unknown })?.items),
+  },
+  {
+    key: 'documents',
+    defaultValue: DEFAULT_DOCUMENTS,
+    isPresent: (v) =>
+      Array.isArray((v as { categories?: unknown })?.categories),
+  },
+  // corporate / informational pages, moved from the landing's static data
+  { key: 'business', defaultValue: DEFAULT_BUSINESS, isPresent: isFilled },
+  { key: 'about', defaultValue: DEFAULT_ABOUT, isPresent: isFilled },
+  { key: 'investors', defaultValue: DEFAULT_INVESTORS, isPresent: isFilled },
+  { key: 'appeals', defaultValue: DEFAULT_APPEALS, isPresent: isFilled },
 ];
 
 /**
@@ -112,18 +149,57 @@ export class ContentService implements OnModuleInit {
           );
         }
       }
-    }
+      // The app banner gained fields (eyebrow, store buttons, QR caption,
+      // phones picture): write the missing ones into the stored banner, so
+      // the database holds the whole block and the admin can edit it.
+      const fresh = await this.contentRepository.findByKind(kind);
+      for (const key of missingAppBannerKeys(fresh?.content.appBanner)) {
+        await this.contentRepository.setSection(
+          kind,
+          `appBanner.${key}`,
+          DEFAULT_APP_BANNER[key],
+        );
+        this.logger.log(`Backfilled appBanner.${key} (${kind})`);
+      }
 
-    // Old saves stored a stray `header.default` (a copy of the whole header,
-    // produced by `import * as` on the JSON file). It makes a draft that was
-    // just read fail validation when it is sent back, so drop it.
-    const cleaned = await this.contentRepository.unsetPath(
-      'content.header.default',
-    );
-    if (cleaned > 0) {
-      this.logger.log(
-        `Removed stray header.default from ${cleaned} document(s)`,
-      );
+      // The blank forms (/blanki) became a group of «Документы».
+      const documents = fresh?.content.documents as
+        { blanks?: unknown } | undefined;
+      if (documents && !Array.isArray(documents.blanks)) {
+        await this.contentRepository.setSection(
+          kind,
+          'documents.blanks',
+          DEFAULT_BLANKS,
+        );
+        this.logger.log(`Backfilled documents.blanks (${kind})`);
+      }
+
+      // The press-centre news were hard-coded in the landing; move them into
+      // the CMS news list once so editors manage every news item here.
+      const news = (fresh?.content.news ?? {}) as { items?: unknown };
+      const upgraded = withPressNews(news.items);
+      if (upgraded) {
+        await this.contentRepository.setSection(kind, 'news.items', upgraded);
+        this.logger.log(`Moved press-centre news into news.items (${kind})`);
+      }
+
+      // Bring the stored document to the current CMS shape: drop the removed
+      // sections/fields (so an old draft passes validation when re-saved) and
+      // convert the reshaped ones. Section by section, idempotent.
+      const current = await this.contentRepository.findByKind(kind);
+      if (!current) continue;
+      const result = migrateContent(current.content, current.migrations ?? []);
+      for (const key of result.removed) {
+        await this.contentRepository.unsetSection(kind, key);
+      }
+      for (const key of result.changed) {
+        await this.contentRepository.setSection(kind, key, result.content[key]);
+      }
+      await this.contentRepository.addMigrations(kind, result.applied);
+      const touched = [...result.removed, ...result.changed, ...result.applied];
+      if (touched.length) {
+        this.logger.log(`Migrated content (${kind}): ${touched.join(', ')}`);
+      }
     }
     this.invalidatePublishedCache();
   }
@@ -232,6 +308,18 @@ export class ContentService implements OnModuleInit {
       'homepage',
       (content) => buildHomePageContent(content),
       'Content kind "published" not found',
+    );
+  }
+
+  /** A whole page section (business / about / investors / appeals). */
+  getPublishedPageSection(key: string) {
+    if (!isPageSection(key)) {
+      throw new NotFoundException(`Page section "${key}" not found`);
+    }
+    return this.publishedPage(
+      `page:${key}`,
+      (content) => buildPageSection(content, key),
+      `Page section "${key}" not found`,
     );
   }
 
@@ -352,18 +440,8 @@ export class ContentService implements OnModuleInit {
   ): Promise<DraftContentResponseDto> {
     const previous = await this.requireDoc('draft');
     const incoming = body.content as unknown as Record<string, unknown>;
-    const incomingHeader =
-      incoming.header && typeof incoming.header === 'object'
-        ? (incoming.header as Record<string, unknown>)
-        : {};
-    // Keep CMS header (logo etc.) — merge over static defaults for missing fields.
-    const content: Record<string, unknown> = {
-      ...incoming,
-      header: {
-        ...STATIC_HEADER,
-        ...incomingHeader,
-      },
-    };
+    // Same normalisation as on start (e.g. data saved by an older admin build).
+    const { content } = migrateContent(incoming, previous.migrations ?? []);
 
     assertSafeContent(content);
 

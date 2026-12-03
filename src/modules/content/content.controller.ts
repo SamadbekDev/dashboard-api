@@ -60,6 +60,12 @@ export class ContentController {
   }
 
   @SkipThrottle()
+  @Get('published/pages/:key')
+  getPublishedPageSection(@Param('key', SlugPipe) key: string) {
+    return this.contentService.getPublishedPageSection(key);
+  }
+
+  @SkipThrottle()
   @Get('published/deposits')
   getPublishedDeposits() {
     return this.contentService.getPublishedDepositsPage();

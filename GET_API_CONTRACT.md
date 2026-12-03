@@ -4,107 +4,93 @@ Base URL (local): `http://localhost:4000`
 
 Этот контракт описывает только `GET` эндпоинты и их ответы, чтобы фронтенд мог безопасно читать данные и рендерить лендинг.
 
-## 1) GET `/api/content/published` (для лендинга)
+## 1) GET `/api/content/published…` (для лендинга)
 
-- Auth: не требуется
-- Назначение: получить опубликованный контент лендинга
+- Auth: не требуется; ответ кэшируется на сервере (`PUBLISHED_CACHE_TTL_MS`, по умолчанию 30 с) и поддерживает `ETag`.
+- Формат всех ответов: `{ "content": {...}, "meta": { "updatedAt": "ISO", "updatedBy": "string" } }`.
+- `L` ниже — локализованная строка `{ "ru": "string", "uz": "string", "en": "string" }` (пустой `uz`/`en` → сайт показывает `ru`).
+- Статичные подписи (кнопки, заголовки колонок, ярлыки «Ставка», «Срок», хлебные крошки, меню и колонки подвала) живут в i18n лендинга и в API не приходят.
 
-### Response `200`
+| Эндпоинт | Что отдаёт |
+| --- | --- |
+| `/api/content/published` | главная: все секции, кроме тяжёлых каталогов (`deposits`, `cards`, `credits`, `officesPage`), + `officeCount` |
+| `/api/content/published/deposits` · `/deposits/:id` | каталог вкладов · страница вклада |
+| `/api/content/published/cards` · `/cards/:id` | каталог карт · страница карты |
+| `/api/content/published/credits` · `/credits/:id` | каталог кредитов · страница кредита |
+| `/api/content/published/offices` | офисы и банкоматы |
+| `/api/content/published/tariffs` | тарифы (физлица / юрлица) |
+| `/api/content/published/transfers` | международные переводы |
+| `/api/content/published/app-banner` | баннер мобильного приложения |
+
+Неизвестный `:id` → `404`; `:id`, не похожий на slug → `400`.
+
+### `/api/content/published` — `content`
 
 ```json
 {
-  "content": {
-    "header": {
-      "logo": "string",
-      "logoText": { "ru": "string", "uz": "string", "en": "string" },
-      "navItems": [
-        {
-          "id": "string",
-          "label": { "ru": "string", "uz": "string", "en": "string" },
-          "href": "string (optional)"
-        }
-      ],
-      "utilityLinks": [],
-      "loginButtonText": { "ru": "string", "uz": "string", "en": "string" },
-      "language": "string",
-      "secondaryNav": [],
-      "menuButtonText": { "ru": "string", "uz": "string", "en": "string" }
-    },
-    "hero": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "highlightText": { "ru": "string", "uz": "string", "en": "string" },
-      "backgroundColor": "string",
-      "image": "string",
-      "buttonText": { "ru": "string", "uz": "string", "en": "string" },
-      "buttonHref": "string (optional)"
-    },
-    "productTabs": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "tabs": []
-    },
-    "promoCarousel": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "slides": []
-    },
-    "calculatorTabs": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "tabs": []
-    },
-    "depositSteps": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "steps": []
-    },
-    "depositCalculator": {
-      "offerBannerText": { "ru": "string", "uz": "string", "en": "string" },
-      "offerBannerButtonText": { "ru": "string", "uz": "string", "en": "string" },
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "currencyLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "currencyOptions": [],
-      "termLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "amountLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "replenishableLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "rateBoxColor": "string",
-      "rateLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "yieldLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "endAmountLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "legalText": { "ru": "string", "uz": "string", "en": "string" },
-      "resultLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "resultNote": { "ru": "string", "uz": "string", "en": "string" },
-      "ctaText": { "ru": "string", "uz": "string", "en": "string" }
-    },
-    "services": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "ratesTitle": { "ru": "string", "uz": "string", "en": "string" },
-      "ratesDropdownLabel": { "ru": "string", "uz": "string", "en": "string" },
-      "moreCurrenciesText": { "ru": "string", "uz": "string", "en": "string" },
-      "ratesDisclaimer": { "ru": "string", "uz": "string", "en": "string" },
-      "currencies": [],
-      "cards": []
-    },
-    "instantCard": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "subtitle": { "ru": "string", "uz": "string", "en": "string" },
-      "image": "string",
-      "features": []
-    },
-    "mobileApp": {
-      "title": { "ru": "string", "uz": "string", "en": "string" },
-      "promoText": { "ru": "string", "uz": "string", "en": "string" },
-      "icon": "string",
-      "backgroundColor": "string",
-      "androidButtonText": { "ru": "string", "uz": "string", "en": "string" },
-      "iosButtonText": { "ru": "string", "uz": "string", "en": "string" },
-      "androidHref": "string (optional)",
-      "iosHref": "string (optional)",
-      "mockups": ["string"]
+  "hero": {
+    "title": "L", "subtitle": "L", "buttonText": "L", "buttonHref": "string?",
+    "sideCards": [{ "id": "string", "title": "L", "subtitle": "L?", "badge": "L?" }],
+    "ratingValue": "string? (например «B+/B»)",
+    "ratingLabel": "L?"
+  },
+  "officeCount": 24,
+  "products": { "title": "L", "items": [{ "id": "string", "label": "L", "icon": "url", "href": "string?" }] },
+  "currency": {
+    "title": "L",
+    "updatedAt": "19.11.2026 · 09:00",
+    "rates": [{ "id": "usd", "code": "USD", "name": "L", "flag": "url | ''", "buy": 11940, "sell": 12040, "cbu": 11980.36 }]
+  },
+  "offers": { "title": "L", "slides": [{ "id": "string", "tag": "L", "title": "L", "image": "url", "ctaText": "L", "href": "string?" }] },
+  "news": { "title": "L", "items": [], "promo": {} },
+  "calculator": {
+    "disclaimer": "L",
+    "deposit":  { "enabled": true, "baseRate": 18.8, "amountMin": 1000000, "amountMax": 5000000000, "amountDefault": 100000000,
+                  "termMinMonths": 3, "termMaxMonths": 24, "termDefaultMonths": 3, "topUpBonus": 0.2, "partialPenalty": 0.3 },
+    "credit":   { "enabled": true, "baseRate": 22, "...": "диапазоны", "salaryDiscount": 2, "pensionerDiscount": 1 },
+    "auto":     { "...": "как credit" },
+    "mortgage": { "...": "как credit" }
+  },
+  "footer": {
+    "phones": [{ "id": "string", "number": "string", "note": "L" }],
+    "social": [{ "id": "string", "label": "string", "href": "string", "icon": "string?" }],
+    "copyright": "L",
+    "license": "L",
+    "requisites": {
+      "callCenter": "1287, +998 78 140-00-88", "helpline": "string", "fax": "string", "email": "string",
+      "address": "L", "workHours": "L", "mfo": "00491", "inn": "201055090", "oked": "64190", "swift": "TRSAUZ22"
     }
   },
-  "meta": {
-    "updatedAt": "2026-07-27T09:00:00.000Z",
-    "updatedBy": "superadmin@trastbank.local"
-  }
+  "tariffs": {}, "transfers": {}, "appBanner": {}, "vacancies": {}, "documents": {}
 }
 ```
+
+- `officeCount` — число записей `type: "office"` в списке офисов (факт «офисов» в hero).
+- `footer.requisites.callCenter` — телефон в шапке сайта; `footer` целиком — подвал и страница `/kontakty`.
+- Ставки калькулятора — в % годовых; скидки/бонусы вычитаются/прибавляются к `baseRate`. Режим с `enabled: false` не показывается.
+
+### `/api/content/published/offices` — `content`
+
+```json
+{
+  "locations": [{
+    "id": "string", "type": "office | atm", "name": "L", "address": "L", "city": "L", "hours": "L",
+    "lat": 41.3, "lng": 69.2, "phone": "string?", "helpline": "string?", "inn": "string?"
+  }],
+  "offices": ["…locations с type=office и координатами"],
+  "atms": ["…locations с type=atm и координатами"]
+}
+```
+
+`locations` — полный справочник (`/filialy`, `/kontakty`); без `lat`/`lng` офис есть в списке, но не на карте.
+
+### `/api/content/published/deposits/:id` — `content`
+
+Редактируемые поля (`hero*`, `highlightsTitle`, `highlights`, `benefits`, `steps*`, `calculator*`, `info*`, `documentsTitle`, `documents`, `faqTitle`, `faq`) — из `deposits.products[].details`, недостающие генерируются из карточки. Всегда вычисляются: `product` (с `href`), `breadcrumbs`, `suggested` (другие вклады), `offers` (с главной), `offices` / `atms` (из общего списка офисов).
+
+### `/api/content/published/cards/:id` — `content`
+
+Поля `heroTitle`, `heroSubtitle`, `heroBullets`, `heroPrimaryCta`, `heroPrimaryHref`, `heroImage`, `highlights`, `stepsTitle`, `steps`, `faqTitle`, `faq` (общие — `cards.detail`, свои — `products[].details`). Вычисляются: `product`, `breadcrumbs`, `suggested` (до 5 других карт), `offices` / `atms`.
 
 ### Response `404`
 
@@ -115,6 +101,10 @@ Base URL (local): `http://localhost:4000`
   "error": "Not Found"
 }
 ```
+
+### Миграция хранимого контента
+
+При старте API (`onModuleInit`) и при каждом сохранении черновика документ приводится к текущей схеме (`src/modules/content/migrate-content.ts`): удаляются секции `header`, `trastpay` и неиспользуемые поля, валюты получают `buy/sell/cbu`, калькулятор — 4 режима, подвал — реквизиты, в список офисов один раз импортируется справочник старого сайта (`migrations: ["offices-directory-v1"]` у документа).
 
 ## 2) GET `/api/media/:id` (картинки для лендинга)
 

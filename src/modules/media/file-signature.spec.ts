@@ -58,6 +58,29 @@ describe('detectMedia', () => {
     expect(detectMedia(Buffer.from(source))).toBeNull();
   });
 
+  it('detects pdf', () => {
+    expect(detectMedia(Buffer.from('%PDF-1.7\n%âãÏÓ'))).toEqual({
+      mime: 'application/pdf',
+      ext: '.pdf',
+    });
+  });
+
+  const zip = (...names: string[]) =>
+    Buffer.concat([bytes(0x50, 0x4b, 0x03, 0x04), Buffer.from(names.join('\0'))]);
+
+  it('detects docx and xlsx by their package parts', () => {
+    expect(
+      detectMedia(zip('[Content_Types].xml', 'word/document.xml'))?.ext,
+    ).toBe('.docx');
+    expect(detectMedia(zip('[Content_Types].xml', 'xl/workbook.xml'))?.ext).toBe(
+      '.xlsx',
+    );
+  });
+
+  it('rejects a plain zip archive', () => {
+    expect(detectMedia(zip('index.html', 'evil.js'))).toBeNull();
+  });
+
   it('rejects an executable with a png extension', () => {
     expect(detectMedia(pad(Buffer.from('MZ')))).toBeNull();
   });

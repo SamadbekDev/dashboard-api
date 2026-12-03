@@ -9,6 +9,7 @@ import {
   skipUnlessPerEmail,
 } from './common/throttling/per-email-throttle';
 import { validateEnv } from './config/env.validation';
+import { ApplicationsModule } from './modules/applications/applications.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ContentModule } from './modules/content/content.module';
@@ -58,6 +59,7 @@ import { UsersModule } from './modules/users/users.module';
     MediaModule,
     HealthModule,
     AuditModule,
+    ApplicationsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

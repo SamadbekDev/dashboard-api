@@ -9,6 +9,7 @@ export type SiteContentLean = {
   content: Record<string, unknown>;
   updatedAt: Date;
   updatedBy: string;
+  migrations?: string[];
 };
 
 const CONTENT_KINDS: ContentKind[] = ['draft', 'published'];
@@ -83,6 +84,23 @@ export class ContentRepository {
     await this.contentModel.updateOne(
       { kind },
       { $set: { [`content.${key}`]: value } },
+    );
+  }
+
+  /** Removes one top-level section of a document. */
+  async unsetSection(kind: ContentKind, key: string): Promise<void> {
+    await this.contentModel.updateOne(
+      { kind },
+      { $unset: { [`content.${key}`]: '' } },
+    );
+  }
+
+  /** Records one-time migrations as applied (idempotent). */
+  async addMigrations(kind: ContentKind, ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    await this.contentModel.updateOne(
+      { kind },
+      { $addToSet: { migrations: { $each: ids } } },
     );
   }
 

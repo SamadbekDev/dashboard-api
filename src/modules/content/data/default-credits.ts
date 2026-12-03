@@ -10,13 +10,8 @@ const emptyCalc = {
   kind: 'loan' as const,
   rate: 0.22,
   rateLabel: t(''),
-  resultLabel: t('Ежемесячный платёж'),
   resultNote: t('Вам понадобится'),
-  submitLabel: t('Оформить заявку'),
   disclaimer: t('Предварительный расчёт. Не является офертой.'),
-  priceLabel: t(''),
-  downLabel: t(''),
-  termQuestion: t('На какой срок хотите взять кредит?'),
   amountLabel: t('Какая сумма вас интересует?'),
   priceMin: 0,
   priceMax: 0,
@@ -46,8 +41,6 @@ const emptyCalc = {
     },
     { id: 'pensioner', label: t('Я неработающий пенсионер'), defaultOn: false },
   ],
-  primaryCta: t('Оформить заявку'),
-  secondaryCta: t('Подробнее'),
   loanLabel: t('Сумма кредита'),
   downAmountLabel: t('Первонач. взнос'),
   rateCaption: t('Ставка'),
@@ -60,20 +53,8 @@ const emptyCalc = {
 };
 
 const app = {
-  appTitle: t('Мобильное приложение на ваш смартфон'),
-  appText: t(
-    'Переводы, открытие счетов и вкладов, инвестиции и многое другое — в вашем смартфоне',
-  ),
-  appPrimary: t('Скачать приложение'),
-  appPrimaryHref: '',
-  appSecondary: t('Посмотреть все предложения'),
-  appSecondaryHref: '',
-  appImage: '',
   heroImage: '',
-  stepsBannerImage: '',
   infoImage: '',
-  requirementsImage: '',
-  faqMore: t('Показать ещё'),
   faqTitle: t('Частые вопросы'),
   infoTitle: t('Полезная информация'),
   catalogCrumb: t('Кредиты'),
@@ -89,17 +70,8 @@ const standardPage = {
   heroPrimaryHref: '#calculator',
   heroSecondary: t(''),
   heroSecondaryHref: '',
-  breadcrumb: t(''),
-  highlights: [
-    item('h1', 'До 17,5%', 'Ставка, годовых'),
-    item('h2', 'От 500 000 сум', 'Сумма кредита'),
-    item('h3', '12–36 мес.', 'Срок'),
-    item('h4', 'Надежно', 'Деньги застрахованы ЦБ'),
-  ],
   whyTitle: t(''),
   benefits: [],
-  conditionsTitle: t(''),
-  conditions: [],
   requirements: [],
   stepsBannerTitle: t(''),
   stepsBannerSubtitle: t(''),
@@ -326,19 +298,6 @@ const mortgagePage = {
       'Выделенный сотрудник сопровождает сделку на всех этапах',
     ),
   ],
-  conditionsTitle: t('Выгодные условия'),
-  conditions: [
-    item(
-      'c1',
-      'Кредит до 480 млн сум',
-      'До 480 млн сум в г. Ташкент и до 380 млн сум в Республике Каракалпакстан и областях (лимит субсидируемого кредита).',
-    ),
-    item(
-      'c2',
-      'Срок до 240 месяцев · взнос от 20%',
-      'Выбирайте комфортный срок и платёж. Первоначальный взнос — от 20% стоимости квартиры. Ставка — основная ставка ЦБ +3%.',
-    ),
-  ],
   requirements: [
     {
       id: 'borrower',
@@ -396,13 +355,9 @@ const mortgagePage = {
     kind: 'mortgage',
     rate: 0.17,
     rateLabel: t('17% (ЦБ +3%)'),
-    submitLabel: t('Подать заявку'),
     disclaimer: t(
       'Расчёт предварительный. Точные условия определит банк по итогам рассмотрения заявки.',
     ),
-    priceLabel: t('Стоимость жилья'),
-    downLabel: t('Первоначальный взнос'),
-    termQuestion: t('На какой срок хотите взять ипотеку?'),
     priceMin: 1_000_000,
     priceMax: 500_000_000,
     priceDefault: 120_000_000,
@@ -552,24 +507,10 @@ const autoPage = {
     'Покупайте проверенный автомобиль у дилера или частного лица на прозрачных условиях.',
   ),
   heroPrimary: t('Оформить'),
-  breadcrumb: t('Автокредит'),
-  highlights: [],
   benefits: [
     item('b1', 'До 1 млрд. сум', 'Автокредит наличными'),
     item('b2', 'Решение за 2 минуты', 'После отправки онлайн-заявки'),
     item('b3', 'До 5 лет', 'Срок погашения'),
-  ],
-  conditions: [
-    item(
-      'c1',
-      'Без первоначального взноса',
-      'Автомобиль можно купить в автосалоне или у частного лица',
-    ),
-    item(
-      'c2',
-      'Если хотите, проверим автомобиль',
-      'По открытым базам ГИБДД, ФНП, ФССП и другим источникам',
-    ),
   ],
   requirements: [],
   stepsBannerTitle: t('Рассчитайте условия и получите ответ сегодня'),
@@ -580,13 +521,9 @@ const autoPage = {
     kind: 'auto',
     rate: 0.185,
     rateLabel: t('18,5%'),
-    submitLabel: t('Подать заявку'),
     disclaimer: t(
       'Расчёт предварительный. Точные условия определит банк по итогам рассмотрения заявки.',
     ),
-    priceLabel: t('Стоимость авто'),
-    downLabel: t('Первоначальный взнос'),
-    termQuestion: t('На какой срок хотите взять автокредит?'),
     priceMin: 1_000_000,
     priceMax: 1_000_000_000,
     priceDefault: 120_000_000,
@@ -843,11 +780,6 @@ export const DEFAULT_CREDITS = {
       icon: 'file',
     },
   ],
-  statLabels: {
-    rate: t('Ставка, годовых'),
-    amount: t('Сумма'),
-    term: t('Срок'),
-  },
   products: [
     p(
       'adm-jizzakh',
@@ -1035,8 +967,6 @@ export const DEFAULT_CREDITS = {
     mortgage: mortgagePage,
     auto: autoPage,
   },
-  primaryCta: t('Подробнее'),
-  secondaryCta: t('Оставить заявку'),
   footerNote: t('© 1994–2026 ЧАБ «Трастбанк» · Кредиты'),
   footerSource: t('Данные с trustbank.uz · обновление 14.09.2026'),
 };
@@ -1062,9 +992,6 @@ export function buildCreditsCatalog(content: Record<string, unknown>) {
     title: credits.title,
     tabs: credits.tabs,
     groups: credits.groups,
-    statLabels: credits.statLabels,
-    primaryCta: credits.primaryCta,
-    secondaryCta: credits.secondaryCta,
     products: credits.products.map((product) => {
       const copy = { ...(product as Record<string, unknown>) };
       delete copy.details;

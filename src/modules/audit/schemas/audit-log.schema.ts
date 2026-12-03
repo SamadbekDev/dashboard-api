@@ -2,7 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import { UserRole } from '../../../common/enums/user-role.enum';
 
-export type AuditResource = 'content' | 'media' | 'user' | 'auth';
+export type AuditResource =
+  'content' | 'media' | 'user' | 'auth' | 'application';
 
 export type AuditLogDocument = HydratedDocument<AuditLogEntity>;
 
@@ -11,7 +12,10 @@ export class AuditLogEntity {
   @Prop({ required: true, index: true })
   action: string;
 
-  @Prop({ required: true, enum: ['content', 'media', 'user', 'auth'] })
+  @Prop({
+    required: true,
+    enum: ['content', 'media', 'user', 'auth', 'application'],
+  })
   resource: AuditResource;
 
   @Prop({ type: String, default: null })

@@ -22,6 +22,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { actorFromUser } from '../audit/audit-actor.util';
+import { isDocumentMime, PDF_MIME } from './file-signature';
 import { parseRange } from './http-range';
 import { MediaService, StoredFile } from './media.service';
 
@@ -103,15 +104,24 @@ export class MediaController {
   private sendFile(req: Request, res: Response, file: StoredFile) {
     const etag = `"${file.filename}"`;
     res.setHeader('Content-Type', file.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.filename}"`);
+    // Word / Excel are downloaded; PDFs open in the browser's viewer.
+    const office = isDocumentMime(file.mimeType) && file.mimeType !== PDF_MIME;
+    res.setHeader(
+      'Content-Disposition',
+      `${office ? 'attachment' : 'inline'}; filename="${file.filename}"`,
+    );
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('ETag', etag);
     res.setHeader('Accept-Ranges', 'bytes');
     // Uploads are verified, but if a bad file ever got in (e.g. an old SVG),
     // this keeps it inert when opened directly instead of embedded in <img>.
+    // `sandbox` is left out for PDFs only: browsers refuse to run their PDF
+    // viewer in a sandboxed document.
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+      file.mimeType === PDF_MIME
+        ? "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+        : "default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
 

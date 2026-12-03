@@ -1,20 +1,20 @@
-// Default import: `import * as` would add a synthetic `default` key (esModuleInterop)
-// that leaks into the stored header and is rejected by DTO validation on re-save.
-import staticHeader from './static-header.json';
 import { DEFAULT_CARDS } from './default-cards';
 import { DEFAULT_CREDITS } from './default-credits';
 import { DEFAULT_TARIFFS } from './default-tariffs';
+import {
+  DEFAULT_CALCULATOR,
+  DEFAULT_CURRENCY,
+  DEFAULT_FOOTER,
+  DEFAULT_HERO_RATING,
+} from './default-home';
 
 const t = (ru: string, uz = '', en = '') => ({ ru, uz, en });
 
 const ph = (w: number, h: number, text: string, bg = 'e8eef5', fg = '0c3366') =>
   `https://placehold.co/${w}x${h}/${bg}/${fg}?text=${encodeURIComponent(text)}`;
 
-export const STATIC_HEADER = staticHeader;
-
 /** Seed content aligned with homepage HomePageConfig. */
 export const MOCK_CONTENT = {
-  header: STATIC_HEADER,
   hero: {
     title: t(
       'Вклады и накопительные счета',
@@ -28,8 +28,6 @@ export const MOCK_CONTENT = {
     ),
     buttonText: t('Выбрать вклад', 'Omonat tanlash', 'Choose a deposit'),
     buttonHref: '#calculator',
-    image: ph(520, 400, 'Safe', 'cfe0ff', '1a4fd6'),
-    backgroundColor: '#C5DBF5',
     sideCards: [
       {
         id: 'side-login',
@@ -43,10 +41,6 @@ export const MOCK_CONTENT = {
           'Shaxsiylashtirilgan takliflar olish uchun',
           'To get personalized offers',
         ),
-        buttonText: t('Войти', 'Kirish', 'Log in'),
-        buttonHref: '#',
-        image: ph(160, 140, 'Wallet', 'cfe0ff', '1a4fd6'),
-        backgroundColor: '#F0F5F9',
       },
       {
         id: 'side-bonus',
@@ -57,10 +51,9 @@ export const MOCK_CONTENT = {
           'for your first Trastbank deposit',
         ),
         badge: t('Бонус до +1,6%', 'Bonus +1,6% gacha', 'Bonus up to +1.6%'),
-        image: ph(160, 140, 'Bonus', 'dcd6ff', '5b4db8'),
-        backgroundColor: '#F0F5F9',
       },
     ],
+    ...DEFAULT_HERO_RATING,
   },
   products: {
     title: t(
@@ -124,7 +117,6 @@ export const MOCK_CONTENT = {
         label: t('Семейный банк', 'Oilaviy bank', 'Family bank'),
         icon: ph(120, 120, 'Family', 'ffe8f0', 'e91e8c'),
         href: '#',
-        featured: true,
       },
     ],
   },
@@ -134,28 +126,6 @@ export const MOCK_CONTENT = {
       'Omonatlar va jamg‘arma hisoblari',
       'Deposits and savings accounts',
     ),
-    tabs: [
-      {
-        id: 'all',
-        label: t('Все вклады', 'Barcha omonatlar', 'All deposits'),
-        filter: 'all',
-      },
-      {
-        id: 'sum',
-        label: t('Вклады в суммах', 'So‘m omonatlari', 'UZS deposits'),
-        filter: 'sum',
-      },
-      {
-        id: 'fx',
-        label: t('Валютные вклады', 'Valyuta omonatlari', 'FX deposits'),
-        filter: 'fx',
-      },
-      {
-        id: 'online',
-        label: t('Онлайн вклады', 'Onlayn omonatlar', 'Online deposits'),
-        filter: 'online',
-      },
-    ],
     groups: [
       {
         id: 'group-sum',
@@ -181,15 +151,8 @@ export const MOCK_CONTENT = {
           'Classic term deposit in a branch, maximum rate',
         ),
         rate: t('До 23%', '23% gacha', 'Up to 23%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 000 сум', '500 000 so‘mdan', 'From 500,000 UZS'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('24 мес', '24 oy', '24 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/maksadli',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'Safe+', 'cfe0ff', '1a4fd6'),
       },
       {
@@ -202,15 +165,8 @@ export const MOCK_CONTENT = {
           'Reliable term deposit with top-ups in the first year',
         ),
         rate: t('До 21%', '21% gacha', 'Up to 21%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 000 сум', '500 000 so‘mdan', 'From 500,000 UZS'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('24 мес', '24 oy', '24 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/standart',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, '%', 'cfe0ff', '1a4fd6'),
       },
       {
@@ -223,15 +179,8 @@ export const MOCK_CONTENT = {
           'Universal conditions with the possibility of replenishment',
         ),
         rate: t('До 20%', '20% gacha', 'Up to 20%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 000 сум', '500 000 so‘mdan', 'From 500,000 UZS'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('24 мес', '24 oy', '24 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/universal',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'Scarf', 'd4e8d4', '2d6a4f'),
       },
       {
@@ -244,15 +193,8 @@ export const MOCK_CONTENT = {
           'Seasonal deposit for 13 months',
         ),
         rate: t('До 19%', '19% gacha', 'Up to 19%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 000 сум', '500 000 so‘mdan', 'From 500,000 UZS'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('13 мес', '13 oy', '13 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/navruz',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'Wallet', 'ffe0e8', 'c2185b'),
       },
       {
@@ -265,19 +207,12 @@ export const MOCK_CONTENT = {
           'Reliable income with top-ups throughout the year',
         ),
         rate: t('До 16%', '16% gacha', 'Up to 16%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t(
           'От 1 000 000 сум',
           '1 000 000 so‘mdan',
           'From 1,000,000 UZS',
         ),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('18 мес', '18 oy', '18 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/zamin',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'Hearts', 'e8d4ff', '6b3fa0'),
       },
       {
@@ -290,19 +225,12 @@ export const MOCK_CONTENT = {
           'Short term deposit for just 3 months',
         ),
         rate: t('До 14%', '14% gacha', 'Up to 14%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t(
           'От 1 000 000 сум',
           '1 000 000 so‘mdan',
           'From 1,000,000 UZS',
         ),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('3 мес', '3 oy', '3 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/imkon-3',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'Bear', 'fff0d6', 'c47a00'),
       },
       {
@@ -315,15 +243,8 @@ export const MOCK_CONTENT = {
           'USD foreign currency deposit with top-ups',
         ),
         rate: t('До 7,5%', '7,5% gacha', 'Up to 7.5%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 $', '500 $ dan', 'From $500'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('18 мес', '18 oy', '18 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/kulay-sarmoya',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'USD Safe', 'cfe8d4', '1b5e20'),
       },
       {
@@ -336,55 +257,15 @@ export const MOCK_CONTENT = {
           'USD deposit with top-ups in the first 6 months',
         ),
         rate: t('До 6%', '6% gacha', 'Up to 6%'),
-        rateLabel: t('Ставка, годовых', 'Yillik stavka', 'Annual rate'),
         amount: t('От 500 $', '500 $ dan', 'From $500'),
-        amountLabel: t('Сумма вклада', 'Omonat summasi', 'Deposit amount'),
         term: t('13 мес', '13 oy', '13 mo.'),
-        termLabel: t('Срок', 'Muddat', 'Term'),
-        primaryCta: t('Подробнее', 'Batafsil', 'Details'),
-        primaryHref: '/vklady/istiklol',
-        secondaryCta: t('Стать клиентом', 'Mijoz bo‘lish', 'Become a client'),
-        secondaryHref: '#',
         image: ph(260, 218, 'USD+', 'cfe0ff', '1a4fd6'),
       },
     ],
   },
   cards: DEFAULT_CARDS,
   tariffs: DEFAULT_TARIFFS,
-  currency: {
-    title: t('Курс валют', 'Valyuta kurslari', 'Exchange rates'),
-    haveLabel: t('У меня есть', 'Menda bor', 'I have'),
-    wantLabel: t('Хочу купить', 'Sotib olmoqchiman', 'I want to buy'),
-    amountLabel: t('Сумма', 'Summa', 'Amount'),
-    currencyLabel: t('Валюта', 'Valyuta', 'Currency'),
-    seeAllText: t('Смотреть все', 'Hammasini ko‘rish', 'See all'),
-    seeAllHref: '#',
-    defaultFrom: 'USD',
-    defaultTo: 'UZS',
-    rates: [
-      {
-        id: 'usd',
-        code: 'USD',
-        name: t('ДОЛЛАР · USD', 'DOLLAR · USD', 'DOLLAR · USD'),
-        rate: 11820.48,
-        flag: ph(32, 32, 'US'),
-      },
-      {
-        id: 'eur',
-        code: 'EUR',
-        name: t('ЕВРО · EUR', 'YEVRO · EUR', 'EURO · EUR'),
-        rate: 13766.13,
-        flag: ph(32, 32, 'EU'),
-      },
-      {
-        id: 'rub',
-        code: 'RUB',
-        name: t('РУБЛЬ · RUB', 'RUBL · RUB', 'RUBLE · RUB'),
-        rate: 137.51,
-        flag: ph(32, 32, 'RU', 'd32f2f', 'ffffff'),
-      },
-    ],
-  },
+  currency: DEFAULT_CURRENCY,
   offers: {
     title: t('Предложения для вас', 'Siz uchun takliflar', 'Offers for you'),
     slides: [
@@ -399,7 +280,6 @@ export const MOCK_CONTENT = {
         image: ph(360, 420, 'Deposit', '0c3366', 'ffffff'),
         ctaText: t('Подробнее', 'Batafsil', 'Details'),
         href: '#',
-        backgroundColor: '#0A2540',
       },
       {
         id: 'o2',
@@ -412,7 +292,6 @@ export const MOCK_CONTENT = {
         image: ph(360, 420, 'Delivery', '5b7c99', 'ffffff'),
         ctaText: t('Оставить заявку', 'Ariza qoldirish', 'Leave a request'),
         href: '#',
-        backgroundColor: '#5B7C99',
       },
     ],
   },
@@ -458,136 +337,7 @@ export const MOCK_CONTENT = {
       image: ph(400, 280, 'Telegram', '0c3366', 'ffffff'),
     },
   },
-  calculator: {
-    tabs: [
-      { id: 'loan', label: t('Вклады', 'Omonatlar', 'Deposits') },
-      { id: 'credit', label: t('Кредиты', 'Kreditlar', 'Loans') },
-      { id: 'auto', label: t('Автокредит', 'Avtokredit', 'Auto loan') },
-      { id: 'mortgage', label: t('Ипотечный кредит', 'Ipoteka', 'Mortgage') },
-    ],
-    resultLabel: t('Ежемесячный платёж', 'Oylik to‘lov', 'Monthly payment'),
-    resultNote: t(
-      'Вам понадобится — Паспорт или ID карта',
-      'Pasport yoki ID-karta kerak bo‘ladi',
-      'You will need — Passport or ID card',
-    ),
-    amountLabel: t(
-      'Какая сумма вас интересует?',
-      'Qanday summa sizni qiziqtiradi?',
-      'What amount are you interested in?',
-    ),
-    termLabel: t(
-      'На какой срок хотите взять кредит?',
-      'Qancha muddatga kredit olmoqchisiz?',
-      'For what term do you want the loan?',
-    ),
-    amountMin: 1_000_000,
-    amountMax: 50_000_000,
-    amountDefault: 5_000_000,
-    termMinMonths: 6,
-    termMaxMonths: 60,
-    termDefaultMonths: 60,
-    toggles: [
-      {
-        id: 'salary',
-        label: t(
-          'Я получаю зарплату на карту TRASTBANK',
-          'TRASTBANK kartasiga maosh olaman',
-          'I receive salary on a TRASTBANK card',
-        ),
-        defaultOn: true,
-      },
-      {
-        id: 'pensioner',
-        label: t(
-          'Я неработающий пенсионер',
-          'Men ishlamaydigan pensionerman',
-          'I am a non-working pensioner',
-        ),
-        defaultOn: false,
-      },
-    ],
-    primaryCta: t('Оформить заявку', 'Ariza topshirish', 'Submit application'),
-    secondaryCta: t('Подробнее', 'Batafsil', 'Details'),
-    disclaimer: t(
-      'Предварительный расчёт. Не является офертой.',
-      'Dastlabki hisob-kitob. Oferta hisoblanmaydi.',
-      'Preliminary calculation. Not an offer.',
-    ),
-    backgroundImage: ph(1400, 800, 'Coins', 'b8d4f0', 'ffffff'),
-    suggested: [],
-  },
-  trastpay: {
-    title: t('Trastpay', 'Trastpay', 'Trastpay'),
-    paragraphs: [
-      t(
-        'Trastpay стал ещё удобнее: обновлённый интерфейс, моментальный доступ к картам и счетам, а также все ключевые платёжные сервисы прямо под рукой.',
-        'Trastpay yanada qulayroq bo‘ldi.',
-        'Trastpay is even more convenient.',
-      ),
-      t(
-        'Пользуйтесь Trastpay там, где вам комфортно: в мобильном приложении для Android и iOS, а также через удобную веб-версию.',
-        'Trastpaydan o‘zingizga qulay joyda foydalaning.',
-        'Use Trastpay wherever you prefer.',
-      ),
-    ],
-    ctaText: t('Подробнее', 'Batafsil', 'Details'),
-    ctaHref: '#',
-    image:
-      'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=600&fit=crop',
-  },
-  footer: {
-    phones: [
-      {
-        id: 'ph1',
-        number: '8 800 333 03 03',
-        note: 'Звонок по Узбекистану бесплатный',
-      },
-      { id: 'ph2', number: '+998 78 150 01 01', note: 'Телефон в Ташкенте' },
-    ],
-    socialLabel: 'Мы в социальных сетях:',
-    social: [
-      { id: 'fb', label: 'Facebook', href: '#' },
-      { id: 'ig', label: 'Instagram', href: '#' },
-      { id: 'tg', label: 'Telegram', href: '#' },
-      { id: 'yt', label: 'YouTube', href: '#' },
-    ],
-    columns: [
-      {
-        id: 'col1',
-        links: [
-          { id: 'l1', label: 'О банке', href: '#' },
-          { id: 'l2', label: 'Курсы валют и металлов', href: '#currency' },
-          { id: 'l3', label: 'Работа у нас', href: '#' },
-          { id: 'l4', label: 'Пресс-центр', href: '#' },
-        ],
-      },
-      {
-        id: 'col2',
-        links: [
-          { id: 'l5', label: 'Тарифы на обслуживание', href: '#' },
-          { id: 'l6', label: 'Правила обслуживания', href: '#' },
-          { id: 'l7', label: 'Соглашение с клиентом', href: '#' },
-          { id: 'l8', label: 'Меры по безопасности', href: '#' },
-        ],
-      },
-    ],
-    mobileTitle: 'Мобильный банк',
-    qr: [
-      {
-        id: 'qr1',
-        label: 'Для iOS и Android',
-        url: 'https://trastbank.uz/app',
-      },
-      {
-        id: 'qr2',
-        label: 'Для HarmonyOS',
-        url: 'https://trastbank.uz/app/harmony',
-      },
-    ],
-    copyright: '© 2026 АО «TRASTBANK»',
-    license:
-      'Лицензия на осуществление банковских операций Центрального банка Республики Узбекистан',
-  },
+  calculator: DEFAULT_CALCULATOR,
+  footer: DEFAULT_FOOTER,
   credits: DEFAULT_CREDITS,
 };

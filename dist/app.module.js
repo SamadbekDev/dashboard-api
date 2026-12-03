@@ -15,6 +15,7 @@ const throttler_1 = require("@nestjs/throttler");
 const app_exception_filter_1 = require("./common/filters/app-exception.filter");
 const per_email_throttle_1 = require("./common/throttling/per-email-throttle");
 const env_validation_1 = require("./config/env.validation");
+const applications_module_1 = require("./modules/applications/applications.module");
 const audit_module_1 = require("./modules/audit/audit.module");
 const auth_module_1 = require("./modules/auth/auth.module");
 const content_module_1 = require("./modules/content/content.module");
@@ -63,6 +64,7 @@ exports.AppModule = AppModule = __decorate([
             media_module_1.MediaModule,
             health_module_1.HealthModule,
             audit_module_1.AuditModule,
+            applications_module_1.ApplicationsModule,
         ],
         providers: [
             { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard },

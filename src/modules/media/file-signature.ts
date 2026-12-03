@@ -60,5 +60,36 @@ export function detectMedia(buffer: Buffer): DetectedMedia | null {
   if (isSvg(buffer)) {
     return { mime: 'image/svg+xml', ext: '.svg' };
   }
+  return detectDocument(buffer);
+}
+
+export const PDF_MIME = 'application/pdf';
+export const DOCX_MIME =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const XLSX_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Documents editors attach to the site (PDF, Word, Excel). */
+export function isDocumentMime(mime: string): boolean {
+  return mime === PDF_MIME || mime === DOCX_MIME || mime === XLSX_MIME;
+}
+
+/**
+ * PDF by its header; DOCX / XLSX are ZIP packages, recognised by the part
+ * names in the archive's directory (`[Content_Types].xml` + `word/` or `xl/`).
+ */
+function detectDocument(buffer: Buffer): DetectedMedia | null {
+  if (ascii(buffer, 0, 5) === '%PDF-') {
+    return { mime: PDF_MIME, ext: '.pdf' };
+  }
+  if (!startsWith(buffer, [0x50, 0x4b, 0x03, 0x04])) return null;
+  const names = buffer.toString('latin1');
+  if (!names.includes('[Content_Types].xml')) return null;
+  if (names.includes('word/document.xml')) {
+    return { mime: DOCX_MIME, ext: '.docx' };
+  }
+  if (names.includes('xl/workbook.xml')) {
+    return { mime: XLSX_MIME, ext: '.xlsx' };
+  }
   return null;
 }

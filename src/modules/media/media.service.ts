@@ -149,7 +149,7 @@ export class MediaService implements OnModuleInit {
     const detected = detectMedia(file.buffer);
     if (!detected) {
       throw new BadRequestException(
-        'Разрешены только изображения (jpeg, png, webp, gif, svg) и видео (mp4, webm)',
+        'Разрешены только изображения (jpeg, png, webp, gif, svg), видео (mp4, webm) и документы (pdf, docx, xlsx)',
       );
     }
     if (detected.mime === 'image/svg+xml' && svgHasActiveContent(file.buffer)) {

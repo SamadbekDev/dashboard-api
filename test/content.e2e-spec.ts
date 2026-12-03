@@ -51,6 +51,72 @@ describe('Content (e2e)', () => {
       });
     });
 
+    it('serves the cleaned-up CMS shape', async () => {
+      const home = (await http(app).get('/api/content/published')).body.content;
+      expect(home.header).toBeUndefined();
+      expect(home.trastpay).toBeUndefined();
+      expect(home.officeCount).toBeGreaterThan(0);
+      expect(home.currency.rates[0]).toEqual(
+        expect.objectContaining({
+          buy: expect.any(Number),
+          sell: expect.any(Number),
+          cbu: expect.any(Number),
+        }),
+      );
+      expect(home.calculator.deposit.baseRate).toEqual(expect.any(Number));
+      expect(home.footer.requisites.swift).toBe('TRSAUZ22');
+
+      const offices = (await http(app).get('/api/content/published/offices'))
+        .body.content;
+      expect(offices.locations.length).toBe(home.officeCount + 2);
+      expect(
+        offices.offices.every((o: { lat?: number }) => o.lat !== undefined),
+      ).toBe(true);
+
+      const deposits = (await http(app).get('/api/content/published/deposits'))
+        .body.content;
+      const deposit = (
+        await http(app)
+          .get(`/api/content/published/deposits/${deposits.products[0].id}`)
+          .expect(200)
+      ).body.content;
+      expect(deposit.breadcrumbs).toHaveLength(2);
+      expect(deposit.offices.length).toBeGreaterThan(0);
+      expect(deposit.product.href).toBe(`/vklady/${deposits.products[0].id}`);
+    });
+
+    it('serves the corporate and informational pages as page sections', async () => {
+      const home = (await http(app).get('/api/content/published')).body.content;
+      for (const key of ['business', 'about', 'investors', 'appeals']) {
+        expect(home[key]).toBeUndefined();
+      }
+      expect(home.documents.blanks.length).toBeGreaterThan(0);
+
+      const investors = (
+        await http(app)
+          .get('/api/content/published/pages/investors')
+          .expect(200)
+      ).body.content;
+      expect(investors.finReports[0].docs[0].title.ru).toEqual(
+        expect.any(String),
+      );
+      const business = (
+        await http(app).get('/api/content/published/pages/business').expect(200)
+      ).body.content;
+      expect(business.details.length).toBeGreaterThan(0);
+      expect(business.credits.groups.length).toBeGreaterThan(0);
+      const about = (
+        await http(app).get('/api/content/published/pages/about').expect(200)
+      ).body.content;
+      expect(about.management.members.length).toBeGreaterThan(0);
+      const appeals = (
+        await http(app).get('/api/content/published/pages/appeals').expect(200)
+      ).body.content;
+      expect(appeals.reception.length).toBeGreaterThan(0);
+
+      await http(app).get('/api/content/published/pages/hero').expect(404);
+    });
+
     it('serves detail pages and answers 404 for unknown ids', async () => {
       const cards = (await http(app).get('/api/content/published/cards')).body
         .content.products;

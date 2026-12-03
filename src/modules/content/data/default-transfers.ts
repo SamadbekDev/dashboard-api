@@ -10,9 +10,6 @@ export const DEFAULT_TRANSFERS_HERO_IMAGE =
 export const DEFAULT_TRANSFERS_HOW_TO_IMAGE =
   'http://localhost:4000/api/media/3615438750bd4789ac9d713108f3f0a2';
 
-export const DEFAULT_TRANSFERS_SYSTEMS_BG_IMAGE =
-  'http://localhost:4000/api/media/83b1199d443a43efb51d7a09fbb65a42';
-
 /** Default international transfers page content (/perevody), RU / UZ / EN. */
 export const DEFAULT_TRANSFERS = {
   hero: {
@@ -235,7 +232,6 @@ export const DEFAULT_TRANSFERS = {
       },
     ],
   },
-  systemsBgImage: DEFAULT_TRANSFERS_SYSTEMS_BG_IMAGE,
   systemsTitle: t(
     'Системы переводов',
     'O‘tkazma tizimlari',
@@ -250,9 +246,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'wu',
       name: 'Western Union',
-      initials: 'WU',
-      logoBg: '#FFDD00',
-      logoColor: '#111111',
       tag: t('Весь мир', 'Butun dunyo', 'Worldwide'),
       tagTone: 'muted',
       filter: ['all', 'world'],
@@ -265,9 +258,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'mg',
       name: 'MoneyGram',
-      initials: 'MG',
-      logoBg: '#DA291C',
-      logoColor: '#FFFFFF',
       tag: t('Весь мир', 'Butun dunyo', 'Worldwide'),
       tagTone: 'muted',
       filter: ['all', 'world'],
@@ -280,9 +270,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'zk',
       name: 'Золотая Корона',
-      initials: 'ЗК',
-      logoBg: '#E8A400',
-      logoColor: '#FFFFFF',
       tag: t('СНГ', 'MDH', 'CIS'),
       tagTone: 'blue',
       filter: ['all', 'cis'],
@@ -299,9 +286,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'ae',
       name: 'Азия Экспресс',
-      initials: 'AE',
-      logoBg: '#1F3F8F',
-      logoColor: '#FFFFFF',
       tag: t('СНГ', 'MDH', 'CIS'),
       tagTone: 'blue',
       filter: ['all', 'cis'],
@@ -314,9 +298,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'as',
       name: 'AstraSend',
-      initials: 'AS',
-      logoBg: '#5B2A86',
-      logoColor: '#FFFFFF',
       tag: t('СНГ', 'MDH', 'CIS'),
       tagTone: 'blue',
       filter: ['all', 'cis'],
@@ -333,9 +314,6 @@ export const DEFAULT_TRANSFERS = {
     {
       id: 'upt',
       name: 'UPT',
-      initials: 'UPT',
-      logoBg: '#E30A17',
-      logoColor: '#FFFFFF',
       tag: t('Весь мир', 'Butun dunyo', 'Worldwide'),
       tagTone: 'muted',
       filter: ['all', 'world'],
@@ -551,7 +529,6 @@ export const DEFAULT_TRANSFERS = {
   },
   faq: {
     title: t('Частые вопросы', 'Ko‘p beriladigan savollar', 'FAQ'),
-    more: t('Все вопросы', 'Barcha savollar', 'All questions'),
     items: [
       {
         id: '1',
@@ -645,26 +622,6 @@ export const DEFAULT_TRANSFERS = {
         ),
       },
     ],
-  },
-  appBanner: {
-    title: t(
-      'Мобильное приложение на ваш смартфон',
-      'Smartfoningiz uchun mobil ilova',
-      'Mobile app for your smartphone',
-    ),
-    text: t(
-      'Переводы, открытие счетов и вкладов, инвестиции и много другое - в вашем смартфоне',
-      'O‘tkazmalar, hisob va omonatlar ochish, investitsiyalar va boshqalar — smartfoningizda',
-      'Transfers, opening accounts and deposits, investments and much more — in your smartphone',
-    ),
-    primary: t('Скачать приложение', 'Ilovani yuklab olish', 'Download app'),
-    primaryHref: '#',
-    secondary: t(
-      'Посмотреть все предложения',
-      'Barcha takliflarni ko‘rish',
-      'View all offers',
-    ),
-    secondaryHref: '/',
   },
 };
 

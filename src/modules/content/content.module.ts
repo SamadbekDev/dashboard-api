@@ -18,5 +18,6 @@ import {
   ],
   controllers: [ContentController],
   providers: [ContentRepository, ContentService],
+  exports: [ContentService],
 })
 export class ContentModule {}
