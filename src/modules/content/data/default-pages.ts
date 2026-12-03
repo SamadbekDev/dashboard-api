@@ -4,6 +4,7 @@
  * generated once from the landing's former static data by homepage/scripts/cms-stage3-seed.ts.
  * Text fields are { ru, uz, en }; ids, links, codes and numbers are plain.
  */
+import { INVESTORS_TEXT_PARTS } from './default-investors-texts';
 
 export const DEFAULT_BUSINESS: Record<string, unknown> = {
   "categories": [
@@ -5486,6 +5487,8 @@ export const DEFAULT_ABOUT: Record<string, unknown> = {
 };
 
 export const DEFAULT_INVESTORS: Record<string, unknown> = {
+  // page texts (heroes, overview, captions) — see default-investors-texts.ts
+  ...INVESTORS_TEXT_PARTS,
   "finReports": [
     {
       "id": "fin-2026",

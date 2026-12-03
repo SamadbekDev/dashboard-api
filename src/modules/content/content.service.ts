@@ -37,6 +37,7 @@ import {
   DEFAULT_BUSINESS,
   DEFAULT_INVESTORS,
 } from './data/default-pages';
+import { INVESTORS_TEXT_PARTS } from './data/default-investors-texts';
 import { DEFAULT_VACANCIES } from './data/default-vacancies';
 import { withPressNews } from './data/press-news';
 import {
@@ -160,6 +161,24 @@ export class ContentService implements OnModuleInit {
           DEFAULT_APP_BANNER[key],
         );
         this.logger.log(`Backfilled appBanner.${key} (${kind})`);
+      }
+
+      // «Акционерам и инвесторам»: the page texts that were hard-coded in the
+      // landing (heroes, overview, captions) joined the section — add the
+      // missing parts once, so editors translate and change them here.
+      const investors = fresh?.content.investors as
+        Record<string, unknown> | undefined;
+      if (investors && typeof investors === 'object') {
+        for (const [key, value] of Object.entries(INVESTORS_TEXT_PARTS)) {
+          if (investors[key] === undefined) {
+            await this.contentRepository.setSection(
+              kind,
+              `investors.${key}`,
+              value,
+            );
+            this.logger.log(`Backfilled investors.${key} (${kind})`);
+          }
+        }
       }
 
       // The blank forms (/blanki) became a group of «Документы».

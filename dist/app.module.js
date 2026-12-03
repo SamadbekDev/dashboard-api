@@ -18,6 +18,7 @@ const env_validation_1 = require("./config/env.validation");
 const applications_module_1 = require("./modules/applications/applications.module");
 const audit_module_1 = require("./modules/audit/audit.module");
 const auth_module_1 = require("./modules/auth/auth.module");
+const calculator_module_1 = require("./modules/calculator/calculator.module");
 const content_module_1 = require("./modules/content/content.module");
 const health_module_1 = require("./modules/health/health.module");
 const media_module_1 = require("./modules/media/media.module");
@@ -65,6 +66,7 @@ exports.AppModule = AppModule = __decorate([
             health_module_1.HealthModule,
             audit_module_1.AuditModule,
             applications_module_1.ApplicationsModule,
+            calculator_module_1.CalculatorModule,
         ],
         providers: [
             { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard },

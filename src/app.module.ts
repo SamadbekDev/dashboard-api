@@ -12,6 +12,7 @@ import { validateEnv } from './config/env.validation';
 import { ApplicationsModule } from './modules/applications/applications.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CalculatorModule } from './modules/calculator/calculator.module';
 import { ContentModule } from './modules/content/content.module';
 import { HealthModule } from './modules/health/health.module';
 import { MediaModule } from './modules/media/media.module';
@@ -60,6 +61,7 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     AuditModule,
     ApplicationsModule,
+    CalculatorModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
