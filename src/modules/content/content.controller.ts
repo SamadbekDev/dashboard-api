@@ -119,6 +119,13 @@ export class ContentController {
     return this.contentService.getPublishedTransfersPage();
   }
 
+  /** «Предложения для вас» (CMS offers): the same slider on the home page and on product pages. */
+  @SkipThrottle()
+  @Get('published/offers')
+  getPublishedOffers() {
+    return this.contentService.getPublishedOffers();
+  }
+
   @SkipThrottle()
   @Get('published/app-banner')
   getPublishedAppBanner() {

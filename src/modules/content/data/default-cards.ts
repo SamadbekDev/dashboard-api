@@ -184,7 +184,76 @@ type CardsDoc = Omit<typeof DEFAULT_CARDS, 'products'> & {
   products: CardProductSeed[];
   /** Detail fields shared by every card (overridden by a card's own `details`). */
   detail?: Record<string, unknown>;
+  /** «Виртуальная карта онлайн» block of every card page (edited in CMS «Карты»). */
+  virtualOnline?: Record<string, unknown>;
 };
+
+const noLink = () => t('', '', '');
+
+/** «Виртуальная карта онлайн» until it is edited in CMS (the picture is the site-images slot). */
+const DEFAULT_VIRTUAL_ONLINE = {
+  title: t(
+    'Вы можете оформить виртуальную карту онлайн',
+    'Virtual kartani onlayn rasmiylashtirishingiz mumkin',
+    'You can get a virtual card online',
+  ),
+  subtitle: t(
+    'Для открытия карты нужно скачать приложение',
+    'Kartani ochish uchun ilovani yuklab olish kerak',
+    'To open a card, download the mobile app',
+  ),
+  stepsTitle: t('Как открыть карту', 'Kartani qanday ochish mumkin', 'How to open a card'),
+  steps: [
+    {
+      id: 'v1',
+      number: '1',
+      title: t('Скачать приложение', 'Ilovani yuklab olish', 'Download the app'),
+      description: t(
+        'Вам необходимо скачать мобильное приложение банка',
+        'Bank mobil ilovasini yuklab olishingiz kerak',
+        'You need to download the bank’s mobile app',
+      ),
+      linkText: noLink(),
+      href: '',
+    },
+    {
+      id: 'v2',
+      number: '2',
+      title: t('Пройти идентификацию', 'Identifikatsiyadan o‘tish', 'Complete identification'),
+      description: t(
+        'Дальше вам необходимо пройти идентификацию в мобильном приложении.',
+        'Keyin mobil ilovada identifikatsiyadan o‘tishingiz kerak.',
+        'Next, complete identification in the mobile app.',
+      ),
+      linkText: noLink(),
+      href: '',
+    },
+    {
+      id: 'v3',
+      number: '3',
+      title: t('Получите карту', 'Kartani oling', 'Get the card'),
+      description: t(
+        'Переводите деньги близким и оплачивайте покупки в приложении банка',
+        'Yaqinlaringizga pul o‘tkazing va bank ilovasida xaridlar uchun to‘lang',
+        'Transfer money to loved ones and pay for purchases in the bank app',
+      ),
+      linkText: noLink(),
+      href: '',
+    },
+  ],
+  ctaText: t('Открыть карту', 'Kartani ochish', 'Open card'),
+  ctaHref: '/servisy#trastpay',
+};
+
+/** Edited fields over the defaults (an emptied steps list stays empty). */
+function resolveVirtualOnline(stored: unknown) {
+  if (!stored || typeof stored !== 'object') return DEFAULT_VIRTUAL_ONLINE;
+  const out: Record<string, unknown> = { ...DEFAULT_VIRTUAL_ONLINE };
+  for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
+    if (value !== undefined && value !== null) out[key] = value;
+  }
+  return out;
+}
 
 /** Editable detail fields of a card page (everything else is derived). */
 export const CARD_DETAIL_KEYS = [
@@ -333,6 +402,7 @@ export function buildCardDetail(content: Record<string, unknown>, id: string) {
     ...pickDetail(cards.detail),
     ...pickDetail(product.details),
     product: withoutDetails(product),
+    virtualOnline: resolveVirtualOnline(cards.virtualOnline),
     breadcrumbs: [
       { label: t('Карты', 'Kartalar', 'Cards'), href: '/karty' },
       { label: categoryBreadcrumb(product.category), href: '/karty' },

@@ -399,6 +399,21 @@ export class ContentService implements OnModuleInit {
     );
   }
 
+  /** «Предложения для вас»: title + slides (empty list when none — the site then hides the block). */
+  getPublishedOffers() {
+    return this.publishedPage(
+      'offers',
+      (content) => {
+        const offers = content.offers as { title?: unknown; slides?: unknown } | undefined;
+        return {
+          title: offers?.title ?? { ru: '', uz: '', en: '' },
+          slides: Array.isArray(offers?.slides) ? offers.slides : [],
+        };
+      },
+      'Offers content not found',
+    );
+  }
+
   getPublishedAppBanner() {
     return this.publishedPage(
       'appBanner',

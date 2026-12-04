@@ -324,6 +324,7 @@ export const DEPOSIT_DETAIL_KEYS = [
   'heroImage',
   'highlightsTitle',
   'highlights',
+  'benefitsTitle',
   'benefits',
   'stepsTitle',
   'stepsSubtitle',

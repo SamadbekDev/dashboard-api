@@ -201,6 +201,11 @@ export class DepositBenefitDto {
   @IsOptional()
   @IsString()
   image?: string;
+
+  /** Icon on the site (an <Icon> name); empty = picked from the wording. */
+  @IsOptional()
+  @IsString()
+  icon?: string;
 }
 
 export class DepositStepItemDto {
@@ -376,6 +381,11 @@ export class DepositDetailsDto {
   @IsOptional()
   @LocalizedField()
   highlightsTitle?: LocalizedStringDto;
+
+  /** «Почему удобно» heading (empty → the site's default). */
+  @IsOptional()
+  @LocalizedField()
+  benefitsTitle?: LocalizedStringDto;
 
   @IsOptional()
   @IsArray()

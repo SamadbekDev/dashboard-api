@@ -86,7 +86,7 @@ Base URL (local): `http://localhost:4000`
 
 ### `/api/content/published/deposits/:id` — `content`
 
-Редактируемые поля (`hero*`, `highlightsTitle`, `highlights`, `benefits`, `steps*`, `calculator*`, `info*`, `documentsTitle`, `documents`, `faqTitle`, `faq`) — из `deposits.products[].details`, недостающие генерируются из карточки. Всегда вычисляются: `product` (с `href`), `breadcrumbs`, `suggested` (другие вклады), `offers` (с главной), `offices` / `atms` (из общего списка офисов).
+Редактируемые поля (`hero*`, `highlightsTitle`, `highlights`, `benefitsTitle`, `benefits`, `steps*`, `calculator*`, `info*`, `documentsTitle`, `documents`, `faqTitle`, `faq`) — из `deposits.products[].details`, недостающие генерируются из карточки. Всегда вычисляются: `product` (с `href`), `breadcrumbs`, `suggested` (другие вклады), `offers` (с главной), `offices` / `atms` (из общего списка офисов).
 
 ### `/api/content/published/cards/:id` — `content`
 
