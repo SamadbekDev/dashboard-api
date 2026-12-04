@@ -39,6 +39,7 @@ import {
 } from './data/default-pages';
 import { INVESTORS_TEXT_PARTS } from './data/default-investors-texts';
 import { DEFAULT_VACANCIES } from './data/default-vacancies';
+import { buildSiteImages, syncSiteImages } from './data/default-site-images';
 import { withPressNews } from './data/press-news';
 import {
   ContentMetaDto,
@@ -179,6 +180,14 @@ export class ContentService implements OnModuleInit {
             this.logger.log(`Backfilled investors.${key} (${kind})`);
           }
         }
+      }
+
+      // «Изображения сайта»: keep the stored slots in line with the slot list
+      // (new slots added empty, labels updated, pictures kept).
+      const siteImages = syncSiteImages(fresh?.content.siteImages);
+      if (siteImages) {
+        await this.contentRepository.setSection(kind, 'siteImages', siteImages);
+        this.logger.log(`Synced siteImages slots (${kind})`);
       }
 
       // The blank forms (/blanki) became a group of «Документы».
@@ -395,6 +404,15 @@ export class ContentService implements OnModuleInit {
       'appBanner',
       (content) => buildAppBanner(content),
       'App banner content not found',
+    );
+  }
+
+  /** «Изображения сайта»: slot id → picture. */
+  getPublishedSiteImages() {
+    return this.publishedPage(
+      'siteImages',
+      (content) => buildSiteImages(content),
+      'Site images not found',
     );
   }
 

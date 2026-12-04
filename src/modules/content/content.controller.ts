@@ -125,6 +125,12 @@ export class ContentController {
     return this.contentService.getPublishedAppBanner();
   }
 
+  @SkipThrottle()
+  @Get('published/site-images')
+  getPublishedSiteImages() {
+    return this.contentService.getPublishedSiteImages();
+  }
+
   @Post('publish')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)

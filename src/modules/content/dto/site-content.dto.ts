@@ -926,6 +926,11 @@ export class SiteContentDto {
   @IsObject()
   appeals?: Record<string, unknown>;
 
+  /** «Изображения сайта»: page pictures outside the other sections (slot id → media). */
+  @IsOptional()
+  @IsObject()
+  siteImages?: Record<string, unknown>;
+
   @ValidateNested()
   @Type(() => CurrencyDto)
   currency: CurrencyDto;

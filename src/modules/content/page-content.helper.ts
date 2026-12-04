@@ -611,6 +611,7 @@ export function buildHomePageContent(content: Record<string, unknown>) {
     about: _about,
     investors: _investors,
     appeals: _appeals,
+    siteImages: _siteImages,
     ...home
   } = content;
   return { ...home, officeCount: countOffices(content) };
